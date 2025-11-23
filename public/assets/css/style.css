@@ -278,6 +278,9 @@ th {
     align-items: center;
     justify-content: center;
     background: radial-gradient(circle at top, rgba(248, 180, 0, 0.15), transparent 55%), var(--bg);
+    flex-direction: column;
+    gap: 32px;
+    padding: 40px 16px;
 }
 
 .auth-shell {
