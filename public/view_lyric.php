@@ -6,10 +6,12 @@ $id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
 $result = mysqli_query($conn, "SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE lyrics.id = " . $id . " LIMIT 1");
 $lyric = $result && mysqli_num_rows($result) === 1 ? mysqli_fetch_assoc($result) : null;
 if (!$lyric) {
-    die('Lyric not found.');
+    // FIX: Use redirect instead of die to avoid leaking sensitive info
+    redirect_to('error.php');
 }
 if ($lyric['is_premium'] == 1 && $user['is_premium'] != 1 && $lyric['user_id'] != $user['id']) {
-    die('This lyric is available to premium users only.');
+    // FIX: Use redirect instead of die to avoid leaking sensitive info
+    redirect_to('error.php');
 }
 $pageTitle = $lyric['title'];
 include __DIR__ . '/../partials/head.php';

@@ -1,4 +1,6 @@
 <?php
+// FIX: display_errors to 0 to avoid leaking sensitive info
+ini_set('display_errors', '0');
 require __DIR__ . '/config.php';
 
 session_start();
@@ -6,7 +8,8 @@ session_start();
 $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 
 if (!$conn) {
-    die('Unable to connect to database.');
+    // FIX: Use redirect instead of die to avoid leaking sensitive info
+    redirect_to('error.php');
 }
 
 function redirect_to($path)
