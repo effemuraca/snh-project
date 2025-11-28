@@ -21,6 +21,39 @@ function redirect_to($path)
     }
     exit;
 }
+// FIX: Securely destroy session to prevent session fixation and hijacking
+function secure_session_destroy()
+{
+    // Skip if no active session exists
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    // Purge in-memory session data first so nothing from the current request
+    // survives (assigning [] clears PHP's array, session_unset() clears handler state)
+    $_SESSION = [];
+    session_unset();
+
+    // Expire the session cookie so the browser cannot keep presenting the old ID
+    // even if a fixation attack forced it earlier
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(
+            session_name(),
+            '',
+            time() - 42000,
+            $params['path'],
+            $params['domain'],
+            $params['secure'],
+            $params['httponly']
+        );
+    }
+
+    // Destroy the server-side record and immediately close the session to free locks
+    // and prevent any later code from resurrecting the torn-down session
+    session_destroy();
+    session_write_close();
+}
 
 function is_logged_in()
 {

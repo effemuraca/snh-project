@@ -7,6 +7,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $query = "SELECT * FROM users WHERE username = '" . $username . "' AND password = '" . $password . "' LIMIT 1";
     $result = mysqli_query($conn, $query);
     if ($result && mysqli_num_rows($result) === 1) {
+        // FIX: added session_regenerate_id to prevent session fixation attacks
+        session_regenerate_id(true);
         $_SESSION['user'] = mysqli_fetch_assoc($result);
         redirect_to('dashboard.php');
     } else {
