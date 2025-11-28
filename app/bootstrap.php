@@ -35,7 +35,14 @@ if (class_exists(Logger::class)) {
     }
 }
 
-session_start();
+// FIX: secure session configuration
+session_start(
+     [
+        "cookie_secure" => true,
+        "cookie_httponly" => true,
+        "cookie_samesite" => "Strict",
+     ]
+);
 
 $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 
