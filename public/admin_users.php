@@ -4,22 +4,43 @@ require_login();
 require_admin();
 $user = current_user();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $userId = (int) $_POST['user_id'];
-    if (isset($_POST['toggle_premium'])) {
-        mysqli_query($conn, "UPDATE users SET is_premium = 1 - is_premium WHERE id = " . $userId);
+    // FIX: added sanitization and prepared statements to prevent SQL injection
+    $userId = sanitize_int_id($_POST['user_id'] ?? null);
+    if ($userId) {
+        if (isset($_POST['toggle_premium'])) {
+            $stmt = mysqli_prepare($conn, 'UPDATE users SET is_premium = 1 - is_premium WHERE id = ?');
+            if ($stmt) {
+                mysqli_stmt_bind_param($stmt, 'i', $userId);
+                mysqli_stmt_execute($stmt);
+                mysqli_stmt_close($stmt);
+            }
+        }
+        if (isset($_POST['toggle_admin'])) {
+            $stmt = mysqli_prepare($conn, 'UPDATE users SET is_admin = 1 - is_admin WHERE id = ?');
+            if ($stmt) {
+                mysqli_stmt_bind_param($stmt, 'i', $userId);
+                mysqli_stmt_execute($stmt);
+                mysqli_stmt_close($stmt);
+            }
+        }
+        refresh_session_user($conn, $user['id']);
     }
-    if (isset($_POST['toggle_admin'])) {
-        mysqli_query($conn, "UPDATE users SET is_admin = 1 - is_admin WHERE id = " . $userId);
-    }
-    refresh_session_user($conn, $user['id']);
     redirect_to('admin_users.php');
 }
-$usersResult = mysqli_query($conn, "SELECT * FROM users ORDER BY created_at DESC");
+$stmt = mysqli_prepare($conn, 'SELECT * FROM users ORDER BY created_at DESC');
+$usersResult = null;
+if ($stmt) {
+    mysqli_stmt_execute($stmt);
+    $usersResult = mysqli_stmt_get_result($stmt);
+}
 $users = [];
 if ($usersResult) {
     while ($row = mysqli_fetch_assoc($usersResult)) {
         $users[] = $row;
     }
+}
+if ($stmt) {
+    mysqli_stmt_close($stmt);
 }
 $pageTitle = 'Admin Panel';
 include __DIR__ . '/../partials/head.php';

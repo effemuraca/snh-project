@@ -4,25 +4,39 @@ require_login();
 $user = current_user();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $author = $_POST['author'];
-    $title = $_POST['title'];
+    // FIX: added sanitization and prepared statements to prevent SQL injection
+    $author = sanitize_author_name($_POST['author'] ?? null);
+    $title = sanitize_song_title($_POST['title'] ?? null);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
-    if (isset($_FILES['audio']) && $_FILES['audio']['tmp_name']) {
+    $hasError = (!$author || !$title || !isset($_FILES['audio']) || !$_FILES['audio']['tmp_name']);
+
+    if (!$hasError) {
         if (!is_dir(UPLOAD_DIR)) {
             mkdir(UPLOAD_DIR, 0777, true);
         }
-        $filename = time() . '_' . $_FILES['audio']['name'];
+        $originalName = basename($_FILES['audio']['name']);
+        $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
+        $filename = time() . '_' . $safeName;
         $destination = UPLOAD_DIR . $filename;
-        move_uploaded_file($_FILES['audio']['tmp_name'], $destination);
-        $relativePath = UPLOAD_RELATIVE_PATH . $filename;
-        $query = "INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (" . $user['id'] . ", '" . $author . "', '" . $title . "', '" . $relativePath . "', " . $isPremium . ", NOW())";
-        if (mysqli_query($conn, $query)) {
-            redirect_to('dashboard.php');
+        if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
+            $hasError = true;
         } else {
-            $error = 'Unable to save audio.';
+            $relativePath = UPLOAD_RELATIVE_PATH . $filename;
+            $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
+            if ($stmt) {
+                mysqli_stmt_bind_param($stmt, 'isssi', $user['id'], $author, $title, $relativePath, $isPremium);
+                if (mysqli_stmt_execute($stmt)) {
+                    mysqli_stmt_close($stmt);
+                    redirect_to('dashboard.php');
+                }
+                mysqli_stmt_close($stmt);
+            }
+            $hasError = true;
         }
-    } else {
-        $error = 'Please select a file.';
+    }
+
+    if ($hasError) {
+        $error = GENERIC_ERROR_MESSAGE;
     }
 }
 $pageTitle = 'Upload Audio';

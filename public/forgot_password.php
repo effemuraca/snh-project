@@ -2,13 +2,30 @@
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = $_POST['email'];
-    $result = mysqli_query($conn, "SELECT * FROM users WHERE email = '" . $email . "' LIMIT 1");
-    if ($result && mysqli_num_rows($result) === 1) {
-        $user = mysqli_fetch_assoc($result);
-        $token = bin2hex(random_bytes(16));
-        mysqli_query($conn, "INSERT INTO password_reset_tokens (user_id, token, created_at) VALUES (" . $user['id'] . ", '" . $token . "', NOW())");
-        send_reset_email($email, $token);
+    // FIX: added sanitization and prepared statements to prevent SQL injection
+    $email = sanitize_email_address($_POST['email'] ?? null);
+    if ($email) {
+        $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 's', $email);
+            mysqli_stmt_execute($stmt);
+            $result = mysqli_stmt_get_result($stmt);
+            if ($result && mysqli_num_rows($result) === 1) {
+                $user = mysqli_fetch_assoc($result);
+                $token = bin2hex(random_bytes(16));
+                mysqli_stmt_close($stmt);
+
+                $insert = mysqli_prepare($conn, 'INSERT INTO password_reset_tokens (user_id, token, created_at) VALUES (?, ?, NOW())');
+                if ($insert) {
+                    mysqli_stmt_bind_param($insert, 'is', $user['id'], $token);
+                    mysqli_stmt_execute($insert);
+                    mysqli_stmt_close($insert);
+                    send_reset_email($email, $token);
+                }
+            } else {
+                mysqli_stmt_close($stmt);
+            }
+        }
     }
     $message = 'If the email exists, a reset link has been sent.';
 }

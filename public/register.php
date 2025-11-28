@@ -2,14 +2,32 @@
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = $_POST['username'];
-    $email = $_POST['email'];
-    $password = $_POST['password'];
-    $query = "INSERT INTO users (username, email, password, is_premium, is_admin) VALUES ('" . $username . "', '" . $email . "', '" . $password . "', 0, 0)";
-    if (mysqli_query($conn, $query)) {
-        redirect_to('login.php');
-    } else {
-        $message = 'Unable to create account.';
+    // FIX: added sanitization and prepared statements to prevent SQL injection
+    $username = sanitize_username($_POST['username'] ?? null);
+    $email = sanitize_email_address($_POST['email'] ?? null);
+    $password = sanitize_password_raw($_POST['password'] ?? null);
+    $passwordConfirm = sanitize_password_raw($_POST['password_confirm'] ?? null);
+    $hasError = false;
+
+    if (!$username || !$email || $password === '' || $passwordConfirm === '' || $password !== $passwordConfirm) {
+        $hasError = true;
+    }
+
+    if (!$hasError) {
+        $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin) VALUES (?, ?, ?, 0, 0)');
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $password);
+            if (mysqli_stmt_execute($stmt)) {
+                mysqli_stmt_close($stmt);
+                redirect_to('login.php');
+            }
+            mysqli_stmt_close($stmt);
+        }
+        $hasError = true;
+    }
+
+    if ($hasError) {
+        $message = GENERIC_ERROR_MESSAGE;
     }
 }
 $pageTitle = 'Register';

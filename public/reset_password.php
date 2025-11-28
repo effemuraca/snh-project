@@ -1,20 +1,53 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
-$token = isset($_GET['token']) ? $_GET['token'] : '';
+// FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
+$token = sanitize_hex_token($_GET['token'] ?? null) ?? '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $token = $_POST['token'];
-    $password = $_POST['password'];
-    $result = mysqli_query($conn, "SELECT * FROM password_reset_tokens WHERE token = '" . $token . "' LIMIT 1");
-    if ($result && mysqli_num_rows($result) === 1) {
-        $row = mysqli_fetch_assoc($result);
-        mysqli_query($conn, "UPDATE users SET password = '" . $password . "' WHERE id = " . $row['user_id']);
-        mysqli_query($conn, "DELETE FROM password_reset_tokens WHERE id = " . $row['id']);
-        // FIX: added secure_session_destroy to log out any existing sessions
-        secure_session_destroy();
-        redirect_to('login.php');
-    } else {
-        $message = 'Invalid token.';
+    $token = sanitize_hex_token($_POST['token'] ?? null);
+    $password = sanitize_password_raw($_POST['password'] ?? null);
+    $passwordConfirm = sanitize_password_raw($_POST['password_confirm'] ?? null);
+    // FIX: reject malformed tokens or mismatched passwords before touching the database
+    $hasError = (!$token || $password === '' || $passwordConfirm === '' || $password !== $passwordConfirm);
+
+    if (!$hasError) {
+        $stmt = mysqli_prepare($conn, 'SELECT id, user_id FROM password_reset_tokens WHERE token = ? LIMIT 1');
+        if ($stmt) {
+            mysqli_stmt_bind_param($stmt, 's', $token);
+            mysqli_stmt_execute($stmt);
+            $result = mysqli_stmt_get_result($stmt);
+            if ($result && mysqli_num_rows($result) === 1) {
+                $row = mysqli_fetch_assoc($result);
+                mysqli_stmt_close($stmt);
+
+                $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
+                if ($update) {
+                    mysqli_stmt_bind_param($update, 'si', $password, $row['user_id']);
+                    mysqli_stmt_execute($update);
+                    mysqli_stmt_close($update);
+                }
+
+                $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
+                if ($delete) {
+                    mysqli_stmt_bind_param($delete, 'i', $row['id']);
+                    mysqli_stmt_execute($delete);
+                    mysqli_stmt_close($delete);
+                }
+
+                // FIX: added secure_session_destroy to log out any existing sessions
+                secure_session_destroy();
+                redirect_to('login.php');
+            } else {
+                mysqli_stmt_close($stmt);
+                $hasError = true;
+            }
+        } else {
+            $hasError = true;
+        }
+    }
+
+    if ($hasError) {
+        $message = GENERIC_ERROR_MESSAGE;
     }
 }
 $pageTitle = 'Set New Password';
@@ -30,7 +63,7 @@ include __DIR__ . '/../partials/head.php';
         <?php endif; ?>
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="resetPasswordForm">
-            <input type="hidden" name="token" value="<?php echo $token; ?>">
+            <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
             <label>New Password</label>
             <p class="form-hint">Must be at least 10 characters and include one uppercase letter, one number, and one special character.</p>
             <input type="password"

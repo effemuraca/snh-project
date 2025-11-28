@@ -2,8 +2,21 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
-$lyricsResult = mysqli_query($conn, "SELECT * FROM lyrics WHERE user_id = " . $user['id'] . " ORDER BY created_at DESC");
-$audioResult = mysqli_query($conn, "SELECT * FROM audios WHERE user_id = " . $user['id'] . " ORDER BY created_at DESC");
+// FIX: added sanitization and prepared statements to prevent SQL injection
+$lyricsStmt = mysqli_prepare($conn, 'SELECT * FROM lyrics WHERE user_id = ? ORDER BY created_at DESC');
+$lyricsResult = null;
+if ($lyricsStmt) {
+    mysqli_stmt_bind_param($lyricsStmt, 'i', $user['id']);
+    mysqli_stmt_execute($lyricsStmt);
+    $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
+}
+$audioStmt = mysqli_prepare($conn, 'SELECT * FROM audios WHERE user_id = ? ORDER BY created_at DESC');
+$audioResult = null;
+if ($audioStmt) {
+    mysqli_stmt_bind_param($audioStmt, 'i', $user['id']);
+    mysqli_stmt_execute($audioStmt);
+    $audioResult = mysqli_stmt_get_result($audioStmt);
+}
 $myLyrics = [];
 $myAudios = [];
 if ($lyricsResult) {
@@ -15,6 +28,12 @@ if ($audioResult) {
     while ($row = mysqli_fetch_assoc($audioResult)) {
         $myAudios[] = $row;
     }
+}
+if ($lyricsStmt) {
+    mysqli_stmt_close($lyricsStmt);
+}
+if ($audioStmt) {
+    mysqli_stmt_close($audioStmt);
 }
 $pageTitle = 'Dashboard';
 include __DIR__ . '/../partials/head.php';
