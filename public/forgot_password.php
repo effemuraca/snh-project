@@ -3,8 +3,11 @@ require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $email = sanitize_email_address($_POST['email'] ?? null);
+    $rawEmail = $_POST['email'] ?? '';
+    $attackDetected = log_if_attack_pattern($rawEmail, 'email', 'forgot_password');
+    $email = $attackDetected ? null : sanitize_email_address($rawEmail);
     if ($email) {
+        $userFound = false;
         $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, 's', $email);
@@ -12,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = mysqli_stmt_get_result($stmt);
             if ($result && mysqli_num_rows($result) === 1) {
                 $user = mysqli_fetch_assoc($result);
+                $userFound = true;
                 $token = bin2hex(random_bytes(16));
                 mysqli_stmt_close($stmt);
 
@@ -21,10 +25,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     mysqli_stmt_execute($insert);
                     mysqli_stmt_close($insert);
                     send_reset_email($email, $token);
+                    security_log('info', 'Password reset token issued.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
                 }
             } else {
                 mysqli_stmt_close($stmt);
             }
+        }
+        if (!$userFound) {
+            security_log('notice', 'Password reset requested for unknown email.', [
+                'email' => $email,
+            ]);
+        }
+    } else {
+        if (!$attackDetected) {
+            security_log('notice', 'Password reset requested for unknown email.', [
+                'email' => trim((string)$rawEmail) ?: 'missing',
+            ]);
         }
     }
     $message = 'If the email exists, a reset link has been sent.';

@@ -19,27 +19,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($result && mysqli_num_rows($result) === 1) {
                 $row = mysqli_fetch_assoc($result);
                 mysqli_stmt_close($stmt);
-
-                $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
-                if ($update) {
-                    mysqli_stmt_bind_param($update, 'si', $password, $row['user_id']);
-                    mysqli_stmt_execute($update);
-                    mysqli_stmt_close($update);
+                
+                // FIX: added hashing of passwords using Argon2id
+                try {
+                    $hashedPassword = hash_password_secure($password);
+                    $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
+                    if ($update) {
+                        mysqli_stmt_bind_param($update, 'si', $hashedPassword, $row['user_id']);
+                        mysqli_stmt_execute($update);
+                        mysqli_stmt_close($update);
+                    }
+                } catch (RuntimeException $exception) {
+                    $hasError = true;
+                    security_log('error', 'Password hashing failed during reset.', [
+                        'user_id' => $row['user_id'],
+                    ]);
                 }
 
-                $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
-                if ($delete) {
-                    mysqli_stmt_bind_param($delete, 'i', $row['id']);
-                    mysqli_stmt_execute($delete);
-                    mysqli_stmt_close($delete);
-                }
+                if (!$hasError) {
+                    $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
+                    if ($delete) {
+                        mysqli_stmt_bind_param($delete, 'i', $row['id']);
+                        mysqli_stmt_execute($delete);
+                        mysqli_stmt_close($delete);
+                    }
 
-                // FIX: added secure_session_destroy to log out any existing sessions
-                secure_session_destroy();
-                redirect_to('login.php');
+                    // FIX: added secure_session_destroy to log out any existing sessions
+                    security_log('info', 'Password reset completed.', [
+                        'user_id' => $row['user_id'],
+                    ]);
+                    secure_session_destroy();
+                    redirect_to('login.php');
+                }
             } else {
                 mysqli_stmt_close($stmt);
                 $hasError = true;
+                security_log('warning', 'Password reset attempt with invalid token.', [
+                    'token_prefix' => $token ? substr($token, 0, 6) : 'missing',
+                ]);
             }
         } else {
             $hasError = true;

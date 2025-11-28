@@ -7,12 +7,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $userId = sanitize_int_id($_POST['user_id'] ?? null);
     if ($userId) {
+        $changes = [];
         if (isset($_POST['toggle_premium'])) {
             $stmt = mysqli_prepare($conn, 'UPDATE users SET is_premium = 1 - is_premium WHERE id = ?');
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, 'i', $userId);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
+                $changes[] = 'premium';
             }
         }
         if (isset($_POST['toggle_admin'])) {
@@ -21,9 +23,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_bind_param($stmt, 'i', $userId);
                 mysqli_stmt_execute($stmt);
                 mysqli_stmt_close($stmt);
+                $changes[] = 'admin';
             }
         }
+        if ($changes) {
+            security_log('info', 'Admin updated user flags.', [
+                'admin_id' => $user['id'],
+                'target_user_id' => $userId,
+                'changes' => implode(',', $changes),
+            ]);
+        } else {
+            security_log('notice', 'Admin panel POST without changes.', [
+                'admin_id' => $user['id'],
+                'target_user_id' => $userId,
+            ]);
+        }
         refresh_session_user($conn, $user['id']);
+    } else {
+        security_log('warning', 'Admin action blocked due to invalid user id.', [
+            'admin_id' => $user['id'],
+        ]);
     }
     redirect_to('admin_users.php');
 }

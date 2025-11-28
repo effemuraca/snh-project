@@ -5,8 +5,12 @@ $user = current_user();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $author = sanitize_author_name($_POST['author'] ?? null);
-    $title = sanitize_song_title($_POST['title'] ?? null);
+    $rawAuthor = $_POST['author'] ?? '';
+    $rawTitle = $_POST['title'] ?? '';
+    $attackDetected = log_if_attack_pattern($rawAuthor, 'author', 'upload_audio')
+        || log_if_attack_pattern($rawTitle, 'title', 'upload_audio');
+    $author = $attackDetected ? null : sanitize_author_name($rawAuthor);
+    $title = $attackDetected ? null : sanitize_song_title($rawTitle);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     $hasError = (!$author || !$title || !isset($_FILES['audio']) || !$_FILES['audio']['tmp_name']);
 
@@ -15,6 +19,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mkdir(UPLOAD_DIR, 0777, true);
         }
         $originalName = basename($_FILES['audio']['name']);
+        $attackDetected = $attackDetected || log_if_attack_pattern($originalName, 'audio_filename', 'upload_audio');
+        if ($attackDetected) {
+            $hasError = true;
+        }
         $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
         $filename = time() . '_' . $safeName;
         $destination = UPLOAD_DIR . $filename;
@@ -26,6 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, 'isssi', $user['id'], $author, $title, $relativePath, $isPremium);
                 if (mysqli_stmt_execute($stmt)) {
+                    security_log('info', 'Audio upload recorded.', [
+                        'user_id' => $user['id'],
+                        'author' => $author,
+                        'title' => $title,
+                        'file' => $filename,
+                    ]);
                     mysqli_stmt_close($stmt);
                     redirect_to('dashboard.php');
                 }
@@ -36,6 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($hasError) {
+        security_log('warning', 'Audio upload failed.', [
+            'user_id' => $user['id'],
+            'author' => $author ?? 'invalid',
+            'title' => $title ?? 'invalid',
+        ]);
         $error = GENERIC_ERROR_MESSAGE;
     }
 }

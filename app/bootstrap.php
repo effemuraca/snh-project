@@ -1,4 +1,8 @@
 <?php
+use Monolog\Handler\StreamHandler;
+use Monolog\Logger;
+use Monolog\Processor\WebProcessor;
+
 // FIX: display_errors to 0 to avoid leaking sensitive info
 ini_set('display_errors', '0');
 require __DIR__ . '/config.php';
@@ -6,6 +10,29 @@ require __DIR__ . '/config.php';
 // FIX: centralize user-facing errors so responses never leak internal details
 if (!defined('GENERIC_ERROR_MESSAGE')) {
     define('GENERIC_ERROR_MESSAGE', 'Unable to process request.');
+}
+
+// FIX: setup Monolog for security logging  
+$securityLogger = null;
+$autoloadPath = APP_ROOT . '/vendor/autoload.php';
+if (file_exists($autoloadPath)) {
+    require_once $autoloadPath;
+}
+
+if (class_exists(Logger::class)) {
+    $logDirectory = APP_ROOT . '/storage/logs';
+    if (!is_dir($logDirectory)) {
+        mkdir($logDirectory, 0700, true);
+    }
+
+    $securityLogger = new Logger('security');
+    try {
+        $handler = new StreamHandler($logDirectory . '/security.log', Logger::INFO, true, 0640);
+        $securityLogger->pushHandler($handler);
+        $securityLogger->pushProcessor(new WebProcessor());
+    } catch (Throwable $exception) {
+        $securityLogger = null;
+    }
 }
 
 session_start();
@@ -25,6 +52,70 @@ function redirect_to($path)
         header('Location: ' . rtrim(BASE_URL, '/') . '/' . ltrim($path, '/'));
     }
     exit;
+}
+// FIX: Created security_log to standardize logging with context
+function security_log($level, $message, array $context = [])
+{
+    global $securityLogger;
+    if (!$securityLogger) {
+        return;
+    }
+
+    if (!isset($context['user'])) {
+        $context['user'] = $_SESSION['user']['username'] ?? 'guest';
+    }
+
+    if (!isset($context['request_uri']) && isset($_SERVER['REQUEST_URI'])) {
+        $context['request_uri'] = $_SERVER['REQUEST_URI'];
+    }
+
+    if (!isset($context['ip']) && isset($_SERVER['REMOTE_ADDR'])) {
+        $context['ip'] = $_SERVER['REMOTE_ADDR'];
+    }
+
+    try {
+        $securityLogger->log($level, $message, $context);
+    } catch (Throwable $exception) {
+        // Never let logging failures break the request lifecycle
+    }
+}
+
+function contains_attack_pattern($value)
+{
+    if (!is_string($value) || $value === '') {
+        return false;
+    }
+
+    $patterns = [
+        '/<\s*script\b/i',
+        '/on(?:error|load)\s*=\s*/i,
+        '/\bUNION\s+SELECT\b/i,
+        '/\bDROP\s+(?:TABLE|DATABASE)\b/i,
+        '/\bOR\b\s+1\s*=\s*1/i,
+        '/;\s*(?:--|drop|select)/i'
+    ];
+
+    foreach ($patterns as $pattern) {
+        if (preg_match($pattern, $value)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function log_if_attack_pattern($value, $field, $action)
+{
+    if (!contains_attack_pattern($value)) {
+        return false;
+    }
+
+    security_log('warning', 'Request blocked due to attack pattern.', [
+        'field' => $field,
+        'action' => $action,
+    ]);
+
+    return true;
 }
 // FIX: Securely destroy session to prevent session fixation and hijacking
 function secure_session_destroy()
@@ -73,6 +164,7 @@ function current_user()
 function require_login()
 {
     if (!is_logged_in()) {
+        security_log('warning', 'Access control blocked unauthenticated request.');
         redirect_to('login.php');
     }
 }
@@ -81,6 +173,9 @@ function require_admin()
 {
     $user = current_user();
     if (!$user || $user['is_admin'] != 1) {
+        security_log('warning', 'Access control blocked non-admin request.', [
+            'user' => $user['username'] ?? 'guest',
+        ]);
         redirect_to('dashboard.php');
     }
 }
@@ -138,6 +233,34 @@ function sanitize_username($value)
 function sanitize_password_raw($value)
 {
     return trim($value ?? '');
+}
+
+// FIX: Created secure password hashing and verification functions
+function hash_password_secure($password)
+{
+    if ($password === '') {
+        return '';
+    }
+
+    if (!defined('PASSWORD_ARGON2ID')) {
+        throw new RuntimeException('Argon2id hashing is unavailable in this PHP build.');
+    }
+
+    $hash = password_hash($password, PASSWORD_ARGON2ID);
+    if ($hash === false) {
+        throw new RuntimeException('Unable to hash password with Argon2id.');
+    }
+
+    return $hash;
+}
+
+function verify_password_secure($password, $hash)
+{
+    if ($hash === '' || $password === '') {
+        return false;
+    }
+
+    return password_verify($password, $hash);
 }
 
 function sanitize_song_title($value)

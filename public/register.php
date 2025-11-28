@@ -3,21 +3,45 @@ require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $username = sanitize_username($_POST['username'] ?? null);
-    $email = sanitize_email_address($_POST['email'] ?? null);
-    $password = sanitize_password_raw($_POST['password'] ?? null);
-    $passwordConfirm = sanitize_password_raw($_POST['password_confirm'] ?? null);
+    $rawUsername = $_POST['username'] ?? '';
+    $rawEmail = $_POST['email'] ?? '';
+    $rawPassword = $_POST['password'] ?? '';
+    $rawPasswordConfirm = $_POST['password_confirm'] ?? '';
+    $attackDetected = log_if_attack_pattern($rawUsername, 'username', 'register')
+        || log_if_attack_pattern($rawEmail, 'email', 'register')
+        || log_if_attack_pattern($rawPassword, 'password', 'register');
+
+    $username = $attackDetected ? null : sanitize_username($rawUsername);
+    $email = $attackDetected ? null : sanitize_email_address($rawEmail);
+    $password = $attackDetected ? '' : sanitize_password_raw($rawPassword);
+    $passwordConfirm = $attackDetected ? '' : sanitize_password_raw($rawPasswordConfirm);
     $hasError = false;
 
-    if (!$username || !$email || $password === '' || $passwordConfirm === '' || $password !== $passwordConfirm) {
+    if ($attackDetected || !$username || !$email || $password === '' || $passwordConfirm === '' || $password !== $passwordConfirm) {
         $hasError = true;
+    }
+
+    // FIX: added hashing of passwords using Argon2id
+    if (!$hasError) {
+        try {
+            $hashedPassword = hash_password_secure($password);
+        } catch (RuntimeException $exception) {
+            $hasError = true;
+            security_log('error', 'Password hashing failed during registration.', [
+                'username_attempt' => $username,
+            ]);
+        }
     }
 
     if (!$hasError) {
         $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin) VALUES (?, ?, ?, 0, 0)');
         if ($stmt) {
-            mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $password);
+            mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $hashedPassword);
             if (mysqli_stmt_execute($stmt)) {
+                security_log('info', 'New user registration completed.', [
+                    'user' => $username,
+                    'email' => $email,
+                ]);
                 mysqli_stmt_close($stmt);
                 redirect_to('login.php');
             }
@@ -27,6 +51,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($hasError) {
+        $attemptedUser = $username ?? trim((string)$rawUsername) ?: 'invalid';
+        security_log('warning', 'User registration failed.', [
+            'username_attempt' => $attemptedUser,
+            'email' => $email ?? ($rawEmail ? trim($rawEmail) : 'missing'),
+        ]);
         $message = GENERIC_ERROR_MESSAGE;
     }
 }

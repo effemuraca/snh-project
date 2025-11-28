@@ -2,28 +2,58 @@
 require __DIR__ . '/../app/bootstrap.php';
 $error = '';
 $authenticated = false;
+$username = null;
+$attackDetected = false;
 // FIX: added sanitization and prepared statements to prevent SQL injection
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $username = sanitize_username($_POST['username'] ?? null);
-    $password = sanitize_password_raw($_POST['password'] ?? null);
-    if ($username && $password !== '') {
-        $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE username = ? AND password = ? LIMIT 1');
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, 'ss', $username, $password);
-            mysqli_stmt_execute($stmt);
-            $result = mysqli_stmt_get_result($stmt);
-            if ($result && mysqli_num_rows($result) === 1) {
-                // FIX: added session_regenerate_id to prevent session fixation attacks
-                session_regenerate_id(true);
-                $_SESSION['user'] = mysqli_fetch_assoc($result);
-                $authenticated = true;
+    $rawUsername = $_POST['username'] ?? '';
+    $rawPassword = $_POST['password'] ?? '';
+    $attackDetected = log_if_attack_pattern($rawUsername, 'username', 'login')
+        || log_if_attack_pattern($rawPassword, 'password', 'login');
+
+    if (!$attackDetected) {
+        $username = sanitize_username($rawUsername);
+        $password = sanitize_password_raw($rawPassword);
+        if ($username && $password !== '') {
+            $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE username = ? LIMIT 1');
+            if ($stmt) {
+                mysqli_stmt_bind_param($stmt, 's', $username);
+                mysqli_stmt_execute($stmt);
+                $result = mysqli_stmt_get_result($stmt);
+                if ($result && mysqli_num_rows($result) === 1) {
+                    $userRow = mysqli_fetch_assoc($result);
+                    $storedPassword = $userRow['password'] ?? '';
+                    $passwordMatches = false;
+                    
+                    // FIX: added password verification using Argon2id
+                    if ($storedPassword !== '') {
+                        try {
+                            $passwordMatches = verify_password_secure($password, $storedPassword);
+                        } catch (RuntimeException $exception) {
+                            security_log('error', 'Password verification failed.', ['user' => $username]);
+                        }
+                    }
+
+                    if ($passwordMatches) {
+                        // FIX: added session_regenerate_id to prevent session fixation attacks
+                        session_regenerate_id(true);
+                        $_SESSION['user'] = $userRow;
+                        $authenticated = true;
+                        security_log('info', 'User logged in.', ['user' => $username]);
+                        mysqli_stmt_close($stmt);
+                        redirect_to('dashboard.php');
+                    }
+                }
                 mysqli_stmt_close($stmt);
-                redirect_to('dashboard.php');
             }
-            mysqli_stmt_close($stmt);
         }
     }
+
     if (!$authenticated) {
+        if (!$attackDetected) {
+            $attemptedUser = $username ?? trim((string)$rawUsername) ?: 'missing';
+            security_log('warning', 'Failed login attempt.', ['username_attempt' => $attemptedUser]);
+        }
         $error = GENERIC_ERROR_MESSAGE;
     }
 }

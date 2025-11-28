@@ -5,9 +5,15 @@ $user = current_user();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $author = sanitize_author_name($_POST['author'] ?? null);
-    $title = sanitize_song_title($_POST['title'] ?? null);
-    $content = sanitize_song_lyrics($_POST['content'] ?? null);
+    $rawAuthor = $_POST['author'] ?? '';
+    $rawTitle = $_POST['title'] ?? '';
+    $rawContent = $_POST['content'] ?? '';
+    $attackDetected = log_if_attack_pattern($rawAuthor, 'author', 'upload_lyric')
+        || log_if_attack_pattern($rawTitle, 'title', 'upload_lyric')
+        || log_if_attack_pattern($rawContent, 'content', 'upload_lyric');
+    $author = $attackDetected ? null : sanitize_author_name($rawAuthor);
+    $title = $attackDetected ? null : sanitize_song_title($rawTitle);
+    $content = $attackDetected ? null : sanitize_song_lyrics($rawContent);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     $hasError = (!$author || !$title || !$content);
 
@@ -16,6 +22,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stmt) {
             mysqli_stmt_bind_param($stmt, 'isssi', $user['id'], $author, $title, $content, $isPremium);
             if (mysqli_stmt_execute($stmt)) {
+                security_log('info', 'Lyric upload recorded.', [
+                    'user_id' => $user['id'],
+                    'author' => $author,
+                    'title' => $title,
+                ]);
                 mysqli_stmt_close($stmt);
                 redirect_to('dashboard.php');
             }
@@ -25,6 +36,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if ($hasError) {
+        security_log('warning', 'Lyric upload failed.', [
+            'user_id' => $user['id'],
+            'author' => $author ?? 'invalid',
+            'title' => $title ?? 'invalid',
+        ]);
         $error = GENERIC_ERROR_MESSAGE;
     }
 }

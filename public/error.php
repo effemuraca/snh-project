@@ -9,11 +9,11 @@ include __DIR__ . '/../partials/head.php';
 ?>
 <main class="auth-shell">
     <div class="auth-card">
-        <h1>Si è verificato un errore</h1>
-        <p>Qualcosa è andato storto. Riprova più tardi.</p>
+        <h1>An error occurred</h1>
+        <p>Something went wrong. Please try again later.</p>
         <div class="auth-links">
-            <a href="dashboard.php">Vai alla dashboard</a>
-            <a href="login.php">Torna al login</a>
+            <a href="dashboard.php">Go to dashboard</a>
+            <a href="login.php">Back to login</a>
         </div>
     </div>
 </main>
