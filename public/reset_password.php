@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 mysqli_stmt_close($stmt);
                 $hasError = true;
                 security_log('warning', 'Password reset attempt with invalid token.', [
-                    'token_prefix' => $token ? substr($token, 0, 6) : 'missing',
+                    'token_state' => $token ? 'provided' : 'missing',
                 ]);
             }
         } else {
