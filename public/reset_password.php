@@ -7,8 +7,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = sanitize_hex_token($_POST['token'] ?? null);
     $password = sanitize_password_raw($_POST['password'] ?? null);
     $passwordConfirm = sanitize_password_raw($_POST['password_confirm'] ?? null);
-    // FIX: reject malformed tokens or mismatched passwords before touching the database
-    $hasError = (!$token || $password === '' || $passwordConfirm === '' || $password !== $passwordConfirm);
+    $hasError = false;
+    if (!$token || $password === '' || $passwordConfirm === '') {
+        $hasError = true;
+        $message = 'All fields are required.';
+    } elseif ($password !== $passwordConfirm) {
+        $hasError = true;
+        $message = 'Passwords do not match.';
+    }
 
     if (!$hasError) {
         $stmt = mysqli_prepare($conn, 'SELECT id, user_id FROM password_reset_tokens WHERE token = ? LIMIT 1');
@@ -19,7 +25,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($result && mysqli_num_rows($result) === 1) {
                 $row = mysqli_fetch_assoc($result);
                 mysqli_stmt_close($stmt);
-                
                 // FIX: added hashing of passwords using Argon2id
                 try {
                     $hashedPassword = hash_password_secure($password);
@@ -31,6 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 } catch (RuntimeException $exception) {
                     $hasError = true;
+                    $message = 'Password hashing failed. Please try again.';
                     security_log('error', 'Password hashing failed during reset.', [
                         'user_id' => $row['user_id'],
                     ]);
@@ -54,17 +60,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 mysqli_stmt_close($stmt);
                 $hasError = true;
+                $message = 'Invalid or expired reset token.';
                 security_log('warning', 'Password reset attempt with invalid token.', [
                     'token_state' => $token ? 'provided' : 'missing',
                 ]);
             }
         } else {
             $hasError = true;
+            $message = 'Database error. Please try again.';
         }
     }
 
-    if ($hasError) {
-        $message = GENERIC_ERROR_MESSAGE;
+    if ($hasError && !$message) {
+        $message = 'Password reset failed. Please try again.';
     }
 }
 $pageTitle = 'Set New Password';

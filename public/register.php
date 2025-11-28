@@ -17,8 +17,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $passwordConfirm = $attackDetected ? '' : sanitize_password_raw($rawPasswordConfirm);
     $hasError = false;
 
-    if ($attackDetected || !$username || !$email || $password === '' || $passwordConfirm === '' || $password !== $passwordConfirm) {
+    if ($attackDetected || !$username || !$email || $password === '' || $passwordConfirm === '') {
         $hasError = true;
+        $message = 'All fields are required.';
+    } elseif ($password !== $passwordConfirm) {
+        $hasError = true;
+        $message = 'Passwords do not match.';
     }
 
     // FIX: added hashing of passwords using Argon2id
@@ -30,6 +34,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             security_log('error', 'Password hashing failed during registration.', [
                 'username_attempt' => $username,
             ]);
+        }
+    }
+
+    if (!$hasError) {
+        // Verify username and email uniqueness
+        $stmtCheck = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1');
+        if ($stmtCheck) {
+            mysqli_stmt_bind_param($stmtCheck, 'ss', $username, $email);
+            mysqli_stmt_execute($stmtCheck);
+            mysqli_stmt_store_result($stmtCheck);
+            if (mysqli_stmt_num_rows($stmtCheck) > 0) {
+                // Username or email already exists
+                $hasError = true;
+                $message = 'Username or email already registered.';
+                security_log('warning', 'Registration attempt with existing username or email.', [
+                    'username_attempt' => $username,
+                    'email_attempt' => $email,
+                ]);
+            }
+            mysqli_stmt_close($stmtCheck);
         }
     }
 
@@ -56,7 +80,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'username_attempt' => $attemptedUser,
             'email' => $email ?? ($rawEmail ? trim($rawEmail) : 'missing'),
         ]);
-        $message = GENERIC_ERROR_MESSAGE;
+        if (!$message) {
+            $message = 'Registration failed. Please try again.';
+        }
     }
 }
 $pageTitle = 'Register';

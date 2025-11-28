@@ -12,7 +12,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $author = $attackDetected ? null : sanitize_author_name($rawAuthor);
     $title = $attackDetected ? null : sanitize_song_title($rawTitle);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
-    $hasError = (!$author || !$title || !isset($_FILES['audio']) || !$_FILES['audio']['tmp_name']);
+    $hasError = false;
+    if (!$author) {
+        $hasError = true;
+        $error = 'Author is required.';
+    } elseif (!$title) {
+        $hasError = true;
+        $error = 'Title is required.';
+    } elseif (!isset($_FILES['audio']) || !$_FILES['audio']['tmp_name']) {
+        $hasError = true;
+        $error = 'Audio file is required.';
+    }
 
     if (!$hasError) {
         if (!is_dir(UPLOAD_DIR)) {
@@ -22,13 +32,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $attackDetected = $attackDetected || log_if_attack_pattern($originalName, 'audio_filename', 'upload_audio');
         if ($attackDetected) {
             $hasError = true;
+            $error = 'Invalid audio filename.';
         }
         $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
         $filename = time() . '_' . $safeName;
         $destination = UPLOAD_DIR . $filename;
-        if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
+        if (!$hasError && !move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
             $hasError = true;
-        } else {
+            $error = 'Failed to upload audio file.';
+        } else if (!$hasError) {
             $relativePath = UPLOAD_RELATIVE_PATH . $filename;
             $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
             if ($stmt) {
@@ -42,10 +54,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                     mysqli_stmt_close($stmt);
                     redirect_to('dashboard.php');
+                } else {
+                    $hasError = true;
+                    $error = 'Failed to save audio info. Please try again.';
                 }
                 mysqli_stmt_close($stmt);
+            } else {
+                $hasError = true;
+                $error = 'Database error. Please try again.';
             }
-            $hasError = true;
         }
     }
 
@@ -55,7 +72,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'author' => $author ?? 'invalid',
             'title' => $title ?? 'invalid',
         ]);
-        $error = GENERIC_ERROR_MESSAGE;
     }
 }
 $pageTitle = 'Upload Audio';

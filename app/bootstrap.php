@@ -32,11 +32,6 @@ if (FORCE_HTTPS && !headers_sent()) {
     }
 }
 
-// FIX: centralize user-facing errors so responses never leak internal details
-if (!defined('GENERIC_ERROR_MESSAGE')) {
-    define('GENERIC_ERROR_MESSAGE', 'Unable to process request.');
-}
-
 // FIX: setup Monolog for security logging  
 $securityLogger = null;
 $autoloadPath = APP_ROOT . '/vendor/autoload.php';
@@ -119,12 +114,12 @@ function contains_attack_pattern($value)
     }
 
     $patterns = [
-        '/<\s*script\b/i',
-        '/on(?:error|load)\s*=\s*/i,
-        '/\bUNION\s+SELECT\b/i,
-        '/\bDROP\s+(?:TABLE|DATABASE)\b/i,
-        '/\bOR\b\s+1\s*=\s*1/i,
-        '/;\s*(?:--|drop|select)/i'
+        "/<\\s*script\\b/i",
+        "/on(?:error|load)\\s*=\\s*/i",
+        "/\\bUNION\\s+SELECT\\b/i",
+        "/\\bDROP\\s+(?:TABLE|DATABASE)\\b/i",
+        "/\\bOR\\b\\s+1\\s*=\\s*1/i",
+        "/;\\s*(?:--|drop|select)/i"
     ];
 
     foreach ($patterns as $pattern) {
@@ -326,7 +321,7 @@ function sanitize_author_name($value)
         return null;
     }
     // Allow stage names with letters, numbers, spaces, apostrophes, ampersands, dots, and hyphens
-    if (!preg_match("/^[A-Za-z0-9](?:[A-Za-z0-9 .'&-]{0,118}[A-Za-z0-9])?$/", $value)) {
+    if (!preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 .\'&-]{0,118}[A-Za-z0-9])?$/', $value)) {
         return null;
     }
     return $value;

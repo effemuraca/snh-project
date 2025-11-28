@@ -15,7 +15,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = $attackDetected ? null : sanitize_song_title($rawTitle);
     $content = $attackDetected ? null : sanitize_song_lyrics($rawContent);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
-    $hasError = (!$author || !$title || !$content);
+    $hasError = false;
+    if (!$author) {
+        $hasError = true;
+        $error = 'Author is required.';
+    } elseif (!$title) {
+        $hasError = true;
+        $error = 'Title is required.';
+    } elseif (!$content) {
+        $hasError = true;
+        $error = 'Lyrics content is required.';
+    }
 
     if (!$hasError) {
         $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, author, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
@@ -29,10 +39,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
                 mysqli_stmt_close($stmt);
                 redirect_to('dashboard.php');
+            } else {
+                $hasError = true;
+                $error = 'Failed to save lyric. Please try again.';
             }
             mysqli_stmt_close($stmt);
+        } else {
+            $hasError = true;
+            $error = 'Database error. Please try again.';
         }
-        $hasError = true;
     }
 
     if ($hasError) {
@@ -41,7 +56,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'author' => $author ?? 'invalid',
             'title' => $title ?? 'invalid',
         ]);
-        $error = GENERIC_ERROR_MESSAGE;
     }
 }
 $pageTitle = 'Upload Lyrics';

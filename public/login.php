@@ -14,7 +14,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$attackDetected) {
         $username = sanitize_username($rawUsername);
         $password = sanitize_password_raw($rawPassword);
-        if ($username && $password !== '') {
+        if (!$username || $password === '') {
+            $error = 'All fields are required.';
+        } else {
             $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE username = ? LIMIT 1');
             if ($stmt) {
                 mysqli_stmt_bind_param($stmt, 's', $username);
@@ -24,7 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $userRow = mysqli_fetch_assoc($result);
                     $storedPassword = $userRow['password'] ?? '';
                     $passwordMatches = false;
-                    
                     // FIX: added password verification using Argon2id
                     if ($storedPassword !== '') {
                         try {
@@ -33,7 +34,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             security_log('error', 'Password verification failed.', ['user' => $username]);
                         }
                     }
-
                     if ($passwordMatches) {
                         // FIX: added session_regenerate_id to prevent session fixation attacks
                         session_regenerate_id(true);
@@ -42,7 +42,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         security_log('info', 'User logged in.', ['user' => $username]);
                         mysqli_stmt_close($stmt);
                         redirect_to('dashboard.php');
+                    } else {
+                        $error = 'Incorrect username or password.';
                     }
+                } else {
+                    $error = 'Incorrect username or password.';
                 }
                 mysqli_stmt_close($stmt);
             }
@@ -54,7 +58,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $attemptedUser = $username ?? trim((string)$rawUsername) ?: 'missing';
             security_log('warning', 'Failed login attempt.', ['username_attempt' => $attemptedUser]);
         }
-        $error = GENERIC_ERROR_MESSAGE;
+        if (!$error) {
+            $error = 'Login failed. Please try again.';
+        }
     }
 }
 $pageTitle = 'Login';
