@@ -2,11 +2,13 @@
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
-$token = sanitize_hex_token($_GET['token'] ?? null) ?? '';
+$rawTokenGet = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+$token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenGet)) ? trim($rawTokenGet) : '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $token = sanitize_hex_token($_POST['token'] ?? null);
-    $password = sanitize_password_raw($_POST['password'] ?? null);
-    $passwordConfirm = sanitize_password_raw($_POST['password_confirm'] ?? null);
+    $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
+    $password = trim(filter_input(INPUT_POST, 'password') ?? '');
+    $passwordConfirm = trim(filter_input(INPUT_POST, 'password_confirm') ?? '');
     $hasError = false;
     if (!$token || $password === '' || $passwordConfirm === '') {
         $hasError = true;

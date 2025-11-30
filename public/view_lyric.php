@@ -3,7 +3,7 @@ require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
 // FIX: added sanitization and prepared statements to prevent SQL injection
-$id = sanitize_int_id($_GET['id'] ?? null);
+$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 if (!$id) {
     redirect_to('error.php');
 }

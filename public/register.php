@@ -3,18 +3,18 @@ require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawUsername = $_POST['username'] ?? '';
-    $rawEmail = $_POST['email'] ?? '';
-    $rawPassword = $_POST['password'] ?? '';
-    $rawPasswordConfirm = $_POST['password_confirm'] ?? '';
+    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
+    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
+    $rawPasswordConfirm = filter_input(INPUT_POST, 'password_confirm') ?? '';
     $attackDetected = log_if_attack_pattern($rawUsername, 'username', 'register')
         || log_if_attack_pattern($rawEmail, 'email', 'register')
         || log_if_attack_pattern($rawPassword, 'password', 'register');
 
-    $username = $attackDetected ? null : sanitize_username($rawUsername);
-    $email = $attackDetected ? null : sanitize_email_address($rawEmail);
-    $password = $attackDetected ? '' : sanitize_password_raw($rawPassword);
-    $passwordConfirm = $attackDetected ? '' : sanitize_password_raw($rawPasswordConfirm);
+    $username = $attackDetected ? null : (preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null);
+    $email = $attackDetected ? null : filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
+    $password = $attackDetected ? '' : trim($rawPassword);
+    $passwordConfirm = $attackDetected ? '' : trim($rawPasswordConfirm);
     $hasError = false;
 
     if ($attackDetected || !$username || !$email || $password === '' || $passwordConfirm === '') {

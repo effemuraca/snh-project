@@ -6,14 +6,14 @@ $username = null;
 $attackDetected = false;
 // FIX: added sanitization and prepared statements to prevent SQL injection
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $rawUsername = $_POST['username'] ?? '';
-    $rawPassword = $_POST['password'] ?? '';
+    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
     $attackDetected = log_if_attack_pattern($rawUsername, 'username', 'login')
         || log_if_attack_pattern($rawPassword, 'password', 'login');
 
     if (!$attackDetected) {
-        $username = sanitize_username($rawUsername);
-        $password = sanitize_password_raw($rawPassword);
+        $username = preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null;
+        $password = trim($rawPassword);
         if (!$username || $password === '') {
             $error = 'All fields are required.';
         } else {

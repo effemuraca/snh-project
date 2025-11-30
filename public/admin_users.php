@@ -5,7 +5,7 @@ require_admin();
 $user = current_user();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $userId = sanitize_int_id($_POST['user_id'] ?? null);
+    $userId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     if ($userId) {
         $changes = [];
         if (isset($_POST['toggle_premium'])) {

@@ -64,13 +64,6 @@ session_start(
      ]
 );
 
-$conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-
-if (!$conn) {
-    // FIX: Use redirect instead of die to avoid leaking sensitive info
-    redirect_to('error.php');
-}
-
 function redirect_to($path)
 {
     if (preg_match('/^https?:/i', $path)) {
@@ -79,6 +72,13 @@ function redirect_to($path)
         header('Location: ' . rtrim(BASE_URL, '/') . '/' . ltrim($path, '/'));
     }
     exit;
+}
+
+$conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
+
+if (!$conn) {
+    // FIX: Use redirect instead of die to avoid leaking sensitive info
+    redirect_to('error.php');
 }
 // FIX: Created security_log to standardize logging with context
 function security_log($level, $message, array $context = [])
@@ -230,38 +230,6 @@ function send_reset_email($email, $token)
     $message = 'Click the link to reset your password: ' . $link;
     @mail($email, $subject, $message);
 }
-// FIX: Created sanitization functions to prevent invalid data
-
-function sanitize_person_name($value)
-{
-    $value = trim($value ?? '');
-    if ($value === '' || !preg_match('/^[A-Za-z][A-Za-z \'-]{0,98}[A-Za-z]$/', $value)) {
-        return null;
-    }
-    return $value;
-}
-
-function sanitize_email_address($value)
-{
-    $value = trim($value ?? '');
-    $email = filter_var($value, FILTER_VALIDATE_EMAIL);
-    return $email ?: null;
-}
-
-function sanitize_username($value)
-{
-    $value = trim($value ?? '');
-    if ($value === '' || !preg_match('/^[A-Za-z0-9_\-]{3,50}$/', $value)) {
-        return null;
-    }
-    return $value;
-}
-
-function sanitize_password_raw($value)
-{
-    return trim($value ?? '');
-}
-
 // FIX: Created secure password hashing and verification functions
 function hash_password_secure($password)
 {

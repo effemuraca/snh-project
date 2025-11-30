@@ -5,12 +5,12 @@ $user = current_user();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawAuthor = $_POST['author'] ?? '';
-    $rawTitle = $_POST['title'] ?? '';
+    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
     $attackDetected = log_if_attack_pattern($rawAuthor, 'author', 'upload_audio')
         || log_if_attack_pattern($rawTitle, 'title', 'upload_audio');
-    $author = $attackDetected ? null : sanitize_author_name($rawAuthor);
-    $title = $attackDetected ? null : sanitize_song_title($rawTitle);
+    $author = $attackDetected ? null : (preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 .\'&-]{0,118}[A-Za-z0-9])?$/', trim($rawAuthor)) ? trim($rawAuthor) : null);
+    $title = $attackDetected ? null : (strlen(trim($rawTitle)) <= 150 && preg_match('/^[A-Za-z0-9 .,!\'"\-()]+$/', trim($rawTitle)) ? strip_tags(trim($rawTitle)) : null);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     $hasError = false;
     if (!$author) {

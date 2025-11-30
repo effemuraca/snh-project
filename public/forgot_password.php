@@ -3,9 +3,9 @@ require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawEmail = $_POST['email'] ?? '';
+    $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
     $attackDetected = log_if_attack_pattern($rawEmail, 'email', 'forgot_password');
-    $email = $attackDetected ? null : sanitize_email_address($rawEmail);
+    $email = $attackDetected ? null : filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     if ($email) {
         $userFound = false;
         $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
