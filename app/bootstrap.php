@@ -258,13 +258,19 @@ function verify_password_secure($password, $hash)
     return password_verify($password, $hash);
 }
 
+function safe_strlen($value)
+{
+    return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
+}
+
 function sanitize_song_title($value)
 {
     $value = trim($value ?? '');
-    if ($value === '' || strlen($value) > 150) {
+    if ($value === '' || safe_strlen($value) > 150) {
         return null;
     }
-    if (!preg_match('/^[A-Za-z0-9 .,!\'"\-()]+$/', $value)) {
+    // Allow any Unicode letters, marks, numbers, punctuation, symbols, and spacing characters
+    if (!preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u', $value)) {
         return null;
     }
     return strip_tags($value);
@@ -273,10 +279,11 @@ function sanitize_song_title($value)
 function sanitize_song_lyrics($value)
 {
     $value = trim($value ?? '');
-    if ($value === '' || strlen($value) > 20000) {
+    if ($value === '' || safe_strlen($value) > 20000) {
         return null;
     }
-    if (!preg_match('/^[A-Za-z0-9 .,!\'"\-()\r\n]+$/', $value)) {
+    // Permit Unicode punctuation/symbols plus standard whitespace for lyric formatting
+    if (!preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}\r\n\t]+$/u', $value)) {
         return null;
     }
     return strip_tags($value);
@@ -285,14 +292,13 @@ function sanitize_song_lyrics($value)
 function sanitize_author_name($value)
 {
     $value = trim($value ?? '');
-    if ($value === '' || strlen($value) > 120) {
+    if ($value === '' || safe_strlen($value) > 120) {
         return null;
     }
-    // Allow stage names with letters, numbers, spaces, apostrophes, ampersands, dots, and hyphens
-    if (!preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 .\'&-]{0,118}[A-Za-z0-9])?$/', $value)) {
+    if (!preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u', $value)) {
         return null;
     }
-    return $value;
+    return strip_tags($value);
 }
 
 function sanitize_int_id($value)

@@ -5,15 +5,15 @@ $user = current_user();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $rawContent = filter_input(INPUT_POST, 'content', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
+    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
+    $rawContent = filter_input(INPUT_POST, 'content', FILTER_UNSAFE_RAW) ?? '';
     $attackDetected = log_if_attack_pattern($rawAuthor, 'author', 'upload_lyric')
         || log_if_attack_pattern($rawTitle, 'title', 'upload_lyric')
         || log_if_attack_pattern($rawContent, 'content', 'upload_lyric');
-    $author = $attackDetected ? null : (preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 .\'&-]{0,118}[A-Za-z0-9])?$/', trim($rawAuthor)) ? trim($rawAuthor) : null);
-    $title = $attackDetected ? null : (strlen(trim($rawTitle)) <= 150 && preg_match('/^[A-Za-z0-9 .,!\'"\-()]+$/', trim($rawTitle)) ? strip_tags(trim($rawTitle)) : null);
-    $content = $attackDetected ? null : (strlen(trim($rawContent)) <= 20000 && preg_match('/^[A-Za-z0-9 .,!\'"\-()\r\n]+$/', trim($rawContent)) ? strip_tags(trim($rawContent)) : null);
+    $author = $attackDetected ? null : sanitize_author_name($rawAuthor);
+    $title = $attackDetected ? null : sanitize_song_title($rawTitle);
+    $content = $attackDetected ? null : sanitize_song_lyrics($rawContent);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     $hasError = false;
     if (!$author) {
