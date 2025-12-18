@@ -5,12 +5,10 @@ $user = current_user();
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $attackDetected = log_if_attack_pattern($rawAuthor, 'author', 'upload_audio')
-        || log_if_attack_pattern($rawTitle, 'title', 'upload_audio');
-    $author = $attackDetected ? null : (preg_match('/^[A-Za-z0-9](?:[A-Za-z0-9 .\'&-]{0,118}[A-Za-z0-9])?$/', trim($rawAuthor)) ? trim($rawAuthor) : null);
-    $title = $attackDetected ? null : (strlen(trim($rawTitle)) <= 150 && preg_match('/^[A-Za-z0-9 .,!\'"\-()]+$/', trim($rawTitle)) ? strip_tags(trim($rawTitle)) : null);
+    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
+    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
+    $author = sanitize_author_name($rawAuthor);
+    $title = sanitize_song_title($rawTitle);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     $hasError = false;
     if (!$author) {
@@ -29,10 +27,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             mkdir(UPLOAD_DIR, 0777, true);
         }
         $originalName = basename($_FILES['audio']['name']);
-        $attackDetected = $attackDetected || log_if_attack_pattern($originalName, 'audio_filename', 'upload_audio');
-        if ($attackDetected) {
+        $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+        
+        // FIX: Added file type and MIME type validation to prevent malicious uploads
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $mimeType = $finfo->file($_FILES['audio']['tmp_name']);
+        $allowedMimeTypes = ['audio/mpeg', 'audio/mp3'];
+
+        if (!in_array($extension, ['mp3'], true)) {
             $hasError = true;
-            $error = 'Invalid audio filename.';
+            $error = 'Audio file must be an MP3.';
+        } elseif (!in_array($mimeType, $allowedMimeTypes, true)) {
+            $hasError = true;
+            $error = 'Invalid file type.';
         }
         $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
         $filename = time() . '_' . $safeName;

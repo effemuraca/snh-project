@@ -107,43 +107,6 @@ function security_log($level, $message, array $context = [])
     }
 }
 
-function contains_attack_pattern($value)
-{
-    if (!is_string($value) || $value === '') {
-        return false;
-    }
-
-    $patterns = [
-        "/<\\s*script\\b/i",
-        "/on(?:error|load)\\s*=\\s*/i",
-        "/\\bUNION\\s+SELECT\\b/i",
-        "/\\bDROP\\s+(?:TABLE|DATABASE)\\b/i",
-        "/\\bOR\\b\\s+1\\s*=\\s*1/i",
-        "/;\\s*(?:--|drop|select)/i"
-    ];
-
-    foreach ($patterns as $pattern) {
-        if (preg_match($pattern, $value)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-function log_if_attack_pattern($value, $field, $action)
-{
-    if (!contains_attack_pattern($value)) {
-        return false;
-    }
-
-    security_log('warning', 'Request blocked due to attack pattern.', [
-        'field' => $field,
-        'action' => $action,
-    ]);
-
-    return true;
-}
 // FIX: Securely destroy session to prevent session fixation and hijacking
 function secure_session_destroy()
 {

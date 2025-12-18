@@ -4,8 +4,7 @@ $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
-    $attackDetected = log_if_attack_pattern($rawEmail, 'email', 'forgot_password');
-    $email = $attackDetected ? null : filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
+    $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     if ($email) {
         $userFound = false;
         $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
@@ -40,11 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
         }
     } else {
-        if (!$attackDetected) {
-            security_log('notice', 'Password reset requested for unknown email.', [
-                'email' => trim((string)$rawEmail) ?: 'missing',
-            ]);
-        }
+        security_log('notice', 'Password reset requested for unknown email.', [
+            'email' => trim((string)$rawEmail) ?: 'missing',
+        ]);
     }
     $message = 'If the email exists, a reset link has been sent.';
 }
