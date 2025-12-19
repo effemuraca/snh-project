@@ -7,28 +7,24 @@ define('LOCK_ACCOUNT_DURATION', 30*60);
 
 $error = '';
 $authenticated = false;
-$username = null;
-$attackDetected = false;
+$email= null;
 
 // FIX: gestione errori e logica
-function authenticate(string $rawUsername, string $rawPassword): array|string {
-    //non so se legge $conn da qui dentro, capire
-    $username = preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername))
-        ? trim($rawUsername)
-        : null;
+function authenticate(mysqli $conn, string $rawEmail, string $rawPassword): array|string {
 
+    $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
 
-    if (!$username || $password === '') {
+    if (!$email || $password === '') {
         return 'All fields are required.';
     }
 
-    $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE username = ? LIMIT 1');
+    $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? LIMIT 1');
     if (!$stmt) {
         return 'Invalid credentials or too many failed attempts.';
     }
 
-    mysqli_stmt_bind_param($stmt, 's', $username);
+    mysqli_stmt_bind_param($stmt, 's', $email);
     mysqli_stmt_execute($stmt);
 
     $result = mysqli_stmt_get_result($stmt);
@@ -92,7 +88,7 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
         }
     } catch (RuntimeException) {
         // catch inutile
-        security_log('error', 'Password verification failed.', ['user' => $username]);
+        security_log('error', 'Password verification failed.', ['user' => $email]);
         return 'Login Failed.';
     }
 
@@ -102,10 +98,10 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
 
 // FIX: added sanitization and prepared statements to prevent SQL injection
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
+    $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
     $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
 
-    $result = authenticate($conn, $rawUsername, $rawPassword);
+    $result = authenticate($conn, $rawEmail, $rawPassword);
 
     if (is_string($result)) {
         $error = $result;
@@ -113,14 +109,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // FIX: added session_regenerate_id to prevent session fixation attacks
         session_regenerate_id(true);
         $_SESSION['user'] = $result;
-        security_log('info', 'User logged in.', ['user' => $result['username']]);
+        security_log('info', 'User logged in.', ['user' => $result['email']]);
         // $authenticated = true; inutile
         redirect_to('dashboard.php');
     }
 
     if (!$authenticated) {
-        $attemptedUser = $username ?? trim((string)$rawUsername) ?: 'missing';
-        security_log('warning', 'Failed login attempt.', ['username_attempt' => $attemptedUser]);
+        $attemptedUser = $email ?? trim((string)$rawEmail) ?: 'missing';
+        security_log('warning', 'Failed login attempt.', ['user_attempt' => $attemptedUser]);
         if (!$error) {
             $error = 'Login failed. Please try again.';
         }
@@ -139,8 +135,8 @@ include __DIR__ . '/../partials/head.php';
             <p class="error flash"><?php echo $error; ?></p>
         <?php endif; ?>
         <form method="POST" class="auth-form">
-            <label>Username</label>
-            <input type="text" name="username" required>
+            <label>Email</label>
+            <input type="email" name="email" required>
             <label>Password</label>
             <input type="password" name="password" required>
             <button type="submit">Login</button>

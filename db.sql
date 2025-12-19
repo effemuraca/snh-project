@@ -49,6 +49,16 @@ CREATE TABLE IF NOT EXISTS failed_login (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS token_verification (
+    verification_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token CHAR(64) NOT NULL UNIQUE,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    verified TINYINT(1) DEFAULT 0,
+    FOREIGN KEY (user_id) REFERENCES users(user_id)
+);
+
 CREATE EVENT failed_login_cleaner
 ON SCHEDULE EVERY 1 HOUR
 STARTS CURRENT_TIMESTAMP

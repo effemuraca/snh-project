@@ -94,7 +94,7 @@ function security_log($level, $message, array $context = [])
     }
 
     if (!isset($context['user'])) {
-        $context['user'] = $_SESSION['user']['username'] ?? 'guest';
+        $context['user'] = $_SESSION['user']['email'] ?? 'guest';
     }
 
     if (!isset($context['request_uri']) && isset($_SERVER['REQUEST_URI'])) {

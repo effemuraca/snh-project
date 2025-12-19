@@ -35,22 +35,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$hasError) {
-        // Verify username and email uniqueness
-        $stmtCheck = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? OR email = ? LIMIT 1');
-        if ($stmtCheck) {
-            mysqli_stmt_bind_param($stmtCheck, 'ss', $username, $email);
-            mysqli_stmt_execute($stmtCheck);
-            mysqli_stmt_store_result($stmtCheck);
-            if (mysqli_stmt_num_rows($stmtCheck) > 0) {
-                // Username or email already exists
+        // Verify email uniqueness
+        $stmtEmail = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
+        if ($stmtEmail) {
+            mysqli_stmt_bind_param($stmtEmail, 's', $email);
+            mysqli_stmt_execute($stmtEmail);
+            mysqli_stmt_store_result($stmtEmail);
+            if (mysqli_stmt_num_rows($stmtEmail) > 0) {
+                // Email already exists
                 $hasError = true;
                 $message = 'A confirmation email has been sent to your email address.';
-                security_log('warning', 'Registration attempt with existing username or email.', [
-                    'username_attempt' => $username,
+                security_log('warning', 'Registration attempt with existing email.', [
                     'email_attempt' => $email,
                 ]);
             }
-            mysqli_stmt_close($stmtCheck);
+            mysqli_stmt_close($stmtEmail);
+        }
+    }
+    
+    if (!$hasError) {
+        // Verify username uniqueness
+        $stmtUsername = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
+        if ($stmtUsername) {
+            mysqli_stmt_bind_param($stmtUsername, 's', $username);
+            mysqli_stmt_execute($stmtUsername);
+            mysqli_stmt_store_result($stmtUsername);
+            if (mysqli_stmt_num_rows($stmtUsername) > 0) {
+                // Username already exists
+                $hasError = true;
+                $message = 'Username already exists.';
+                // INUTILE
+                security_log('warning', 'Registration attempt with existing username.', [
+                    'username_attempt' => $username,
+                    'email_used' => $email,
+                ]);
+            }
+            mysqli_stmt_close($stmtUsername);
         }
     }
 
@@ -96,6 +116,7 @@ include __DIR__ . '/../partials/head.php';
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="registerForm">
             <label>Username</label>
+            <p class="form-hint"> Must be between 3 and 50 characters, included.</p>
             <input type="text" name="username" required>
             <label>Email</label>
             <input type="email" name="email" required>
