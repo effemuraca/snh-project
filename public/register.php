@@ -13,6 +13,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = trim($rawPassword);
     $passwordConfirm = trim($rawPasswordConfirm);
     $hasError = false;
+    $user_id = null
 
     if (!$username || !$email || $password === '' || $passwordConfirm === '') {
         $hasError = true;
@@ -48,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 security_log('warning', 'Registration attempt with existing email.', [
                     'email_attempt' => $email,
                 ]);
+                send_email($email, 'Alert', null, null);
             }
             mysqli_stmt_close($stmtEmail);
         }
@@ -55,12 +57,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     
     if (!$hasError) {
         // Verify username uniqueness
-        $stmtUsername = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
-        if ($stmtUsername) {
-            mysqli_stmt_bind_param($stmtUsername, 's', $username);
-            mysqli_stmt_execute($stmtUsername);
-            mysqli_stmt_store_result($stmtUsername);
-            if (mysqli_stmt_num_rows($stmtUsername) > 0) {
+        $stmtUser = mysqli_prepare($conn, 'SELECT id FROM users WHERE $email = ? LIMIT 1');
+        if ($stmtUser) {
+            mysqli_stmt_bind_param($stmtUser, 's', $email);
+            mysqli_stmt_execute($stmtUser);
+            mysqli_stmt_store_result($stmtUser);
+            if (mysqli_stmt_num_rows($stmtUser) > 0) {
                 // Username already exists
                 $hasError = true;
                 $message = 'Username already exists.';
@@ -70,25 +72,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'email_used' => $email,
                 ]);
             }
-            mysqli_stmt_close($stmtUsername);
+            mysqli_stmt_close($stmtUser);
         }
     }
 
     if (!$hasError) {
-        $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin) VALUES (?, ?, ?, 0, 0)');
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $hashedPassword);
-            if (mysqli_stmt_execute($stmt)) {
-                security_log('info', 'New user registration completed.', [
+        $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin, is_verified) VALUES (?, ?, ?, 0, 0, 0)');
+        if (!$stmt) {
+            $hasError = true;
+            security_log('info', 'Error during insert registered user into DB.', [
                     'user' => $username,
                     'email' => $email,
                 ]);
-                mysqli_stmt_close($stmt);
-                redirect_to('login.php');
+            $message = 'Something went wrong.';
+        } else {
+            mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $hashedPassword);
+            $message = 'Something went wrong.';
+            $hasError = true;
+            if (mysqli_stmt_execute($stmt)) {
+                security_log('info', 'New unverified user registration completed.', [
+                    'user' => $username,
+                    'email' => $email,
+                ]);
+
+                $stmtUsername = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
+                if ($stmtUsername) {
+                    mysqli_stmt_bind_param($stmtUsername, 's', $username);
+                    mysqli_stmt_execute($stmtUsername);
+                    mysqli_stmt_bind_result($stmtUsername, $user_id);
+                    mysqli_stmt_fetch($stmtUsername);
+                    mysqli_stmt_close($stmtUsername);
+                }
+
+                $token = bin2hex(random_bytes(32));
+                $insert = mysqli_prepare($conn, 'INSERT INTO token_verification (user_id, token) VALUES (?, ?)');
+                if (!$insert) {
+                    security_log('error', 'Database error inserting verify registration token.', [
+                        'user_id' => $user_id,
+                        'username' => $username,
+                        'email' => $email,
+                    ]);
+                } else {
+                    mysqli_stmt_bind_param($insert, 'is', $user_id, $token);
+                    mysqli_stmt_execute($insert);
+                    if (mysqli_stmt_affected_rows($insert) === 0) {
+                        mysqli_stmt_close($insert);
+                        security_log('error', 'Failed to insert password reset token.', [
+                            'user_id' => $user_id,
+                            'username' => $username,
+                            'email' => $email,
+                        ]);
+                    }
+                    mysqli_stmt_close($insert);
+                    send_mail($email, 'VerifyReg', $token, 'verify_registration');
+                    $message = 'A confirmation email has been sent to your email address.';
+                    $hasError = false;
+                    //mysqli_stmt_close($stmt);
+                    //redirect_to('login.php');
+                }
             }
             mysqli_stmt_close($stmt);
         }
-        $hasError = true;
     }
 
     if ($hasError) {
@@ -102,6 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
 $pageTitle = 'Register';
 $bodyClass = 'auth-body';
 $hideNav = true;

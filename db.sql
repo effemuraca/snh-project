@@ -8,9 +8,16 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(255) NOT NULL,
     is_premium TINYINT(1) NOT NULL DEFAULT 0,
     is_admin TINYINT(1) NOT NULL DEFAULT 0,
+    is_verified TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     locked_until DATETIME DEFAULT NULL
 );
+
+CREATE EVENT IF NOT EXISTS unverified_users_cleaner
+ON SCHEDULE EVERY 1 DAY
+STARTS CURRENT_TIMESTAMP
+DO
+    DELETE FROM users WHERE is_verified = 0 AND created_at < NOW() - INTERVAL 10 MINUTE;
 
 CREATE TABLE IF NOT EXISTS lyrics (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -49,20 +56,10 @@ DO
     WHERE created_at < NOW() - INTERVAL 1 HOUR;
 
 CREATE TABLE IF NOT EXISTS failed_login (
-    user_id INT,
+    user_id INT NOT NULL,
     occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, occurred_at),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
-CREATE TABLE IF NOT EXISTS token_verification (
-    verification_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    token CHAR(64) NOT NULL UNIQUE,
-    expires_at DATETIME NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    verified TINYINT(1) DEFAULT 0,
-    FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
 CREATE EVENT IF NOT EXISTS failed_login_cleaner
@@ -70,3 +67,25 @@ ON SCHEDULE EVERY 1 HOUR
 STARTS CURRENT_TIMESTAMP
 DO
     DELETE FROM failed_login WHERE occurred_at < NOW() - INTERVAL 1 HOUR;
+
+CREATE TABLE IF NOT EXISTS token_verification (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token VARCHAR(255) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+DELIMITER $$
+
+CREATE TRIGGER before_insert_token_verification
+BEFORE INSERT ON token_verification
+FOR EACH ROW
+BEGIN
+    IF NEW.expires_at IS NULL THEN
+        SET NEW.expires_at = CURRENT_TIMESTAMP + INTERVAL 10 MINUTE;
+    END IF;
+END$$
+
+DELIMITER ;
+

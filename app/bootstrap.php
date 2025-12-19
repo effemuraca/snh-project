@@ -200,6 +200,32 @@ function send_reset_email($email, $token)
     @mail($email, $subject, $message);
 }
 
+function send_email($email, $type, $token, $page)
+{
+    $headers = "From: no-reply@mydomain.com\r\n";
+    $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
+
+    if($type === 'VerifyReg') {
+        $subject = 'Confirm your registration'; 
+        $link = rtrim(BASE_URL, '/') . '/' . $page . '.php?token=' . urlencode($token);
+        $message = 'Click the link to confirm your registration ' . $link . "\n\n"
+             . 'This link will expire in 5 minutes. If you did not request a registration, please ignore this email.';
+    } else {
+        $subject = 'Security alert';    
+        $message = "We detected a login attempt using your email address.\n\n"
+                     . "If this was not you, please change your password immediately.";
+    }
+
+
+    if (!mail($email, $subject, $message, $headers)) {
+        security_log('error', 'Error during send mail.', [
+                'email_reciepient' => $email,
+            ]);
+        return false;
+    }
+    return true;
+}
+
 // FIX: Created secure password hashing and verification functions
 function hash_password_secure($password)
 {
