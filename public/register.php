@@ -44,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (mysqli_stmt_num_rows($stmtCheck) > 0) {
                 // Username or email already exists
                 $hasError = true;
-                $message = 'Username or email already registered.';
+                $message = 'A confirmation email has been sent to your email address.';
                 security_log('warning', 'Registration attempt with existing username or email.', [
                     'username_attempt' => $username,
                     'email_attempt' => $email,
