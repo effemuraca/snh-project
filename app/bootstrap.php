@@ -8,27 +8,32 @@ ini_set('display_errors', '0');
 require __DIR__ . '/config.php';
 
 # FIX: Enforce HTTPS and HSTS headers
-if (FORCE_HTTPS && !headers_sent()) {
+if (!headers_sent()) {
     // Verify if the request is already HTTPS
     $httpsDetected = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['SERVER_PORT'] ?? null) == 443)
         || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
 
-    $host = $_SERVER['HTTP_HOST'] ?? '';
-    // If the request is not HTTPS, redirect to the HTTPS version
-    if ($host && !$httpsDetected) {
-        $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
-        header('Location: https://' . $host . $requestUri, true, 301); // Permanent redirect
-        exit;
-    }
-
-    // If the connection is HTTPS, set the HSTS header to enforce HTTPS on future requests
-    if ($httpsDetected) {
-        $hsts = 'max-age=' . max(HSTS_MAX_AGE, 0); // Duration in seconds of the HSTS policy
-        if (HSTS_INCLUDE_SUBDOMAINS) {
-            $hsts .= '; includeSubDomains'; // Apply HSTS to subdomains as well
+    if (FORCE_HTTPS) {
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+        // If the request is not HTTPS, redirect to the HTTPS version
+        if ($host && !$httpsDetected) {
+            $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+            header('Location: https://' . $host . $requestUri, true, 301); // Permanent redirect
+            exit;
         }
-        header('Strict-Transport-Security: ' . $hsts); // Send the HSTS header to the browser
+
+        // If the connection is HTTPS, set the HSTS header to enforce HTTPS on future requests
+        if ($httpsDetected) {
+            $hsts = 'max-age=' . max(HSTS_MAX_AGE, 0); // Duration in seconds of the HSTS policy
+            if (HSTS_INCLUDE_SUBDOMAINS) {
+                $hsts .= '; includeSubDomains'; // Apply HSTS to subdomains as well
+            }
+            header('Strict-Transport-Security: ' . $hsts); // Send the HSTS header to the browser
+        }
+    } elseif ($httpsDetected) {
+        // If HTTPS is not forced but we are on HTTPS, clear HSTS
+        header('Strict-Transport-Security: max-age=0');
     }
 }
 

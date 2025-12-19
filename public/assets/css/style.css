@@ -22,6 +22,8 @@ body {
     background: radial-gradient(circle at top, rgba(248, 180, 0, 0.12), transparent 45%), var(--bg);
     color: var(--text);
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
 }
 
 a {
@@ -350,6 +352,7 @@ footer {
     text-align: center;
     padding: 40px;
     color: var(--muted);
+    margin-top: auto;
 }
 
 @media (max-width: 640px) {
