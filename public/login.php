@@ -25,7 +25,7 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
 
     $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE username = ? LIMIT 1');
     if (!$stmt) {
-        return 'Login Failed';
+        return 'Invalid credentials or too many failed attempts.';
     }
 
     mysqli_stmt_bind_param($stmt, 's', $username);
@@ -34,14 +34,14 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
     $result = mysqli_stmt_get_result($stmt);
     if (!$result || mysqli_num_rows($result) !== 1) {
         mysqli_stmt_close($stmt);
-        return 'Incorrect username or password.';
+        return 'Invalid credentials or too many failed attempts.';
     }
 
     $user = mysqli_fetch_assoc($result);
     mysqli_stmt_close($stmt);
     // FIX: check locked account and failed login logic
     if (!empty($user['locked_until']) && strtotime($user['locked_until']) > time()) {
-        return 'Login Failed';
+        return 'Invalid credentials or too many failed attempts.';
     }
 
     try {
@@ -55,7 +55,7 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
                                                  occurred_at > DATE_SUB(NOW(), INTERVAL ".FAILED_ATTEMPTS_WINDOW." MINUTE)"
                                    );
             if ($stmt === false) {
-                return 'Incorrect username or password.';
+                return 'Invalid credentials or too many failed attempts.';
             }
             mysqli_stmt_bind_param($stmt, 'i', $user['id']);
             mysqli_stmt_execute($stmt);
@@ -69,13 +69,13 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
                                                WHERE id = ?"
                                       );
                 if ($stmt === false) {
-                    return 'Incorrect username or password.';
+                    return 'Invalid credentials or too many failed attempts.';
                 }
                 $user['locked_until'] = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
                 mysqli_stmt_bind_param($stmt, 'si', $user['locked_until'], $user['id']);
                 if (!mysqli_stmt_execute($stmt)) {
                     mysqli_stmt_close($stmt); 
-                    return 'Incorrect username or password.';
+                    return 'Invalid credentials or too many failed attempts.';
                 }
             }
             mysqli_stmt_close($stmt);
@@ -83,17 +83,17 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
             $stmt = mysqli_prepare($conn, 'INSERT INTO failed_login (user_id)
                                            VALUES (?)');
             if ($stmt === false) {
-                return 'Incorrect username or password.';
+                return 'Invalid Credentials or too many failed attempts.';
             }
             mysqli_stmt_bind_param($stmt, 'i', $user['id']);
             mysqli_stmt_execute($stmt);
             mysqli_stmt_close($stmt);
-            return 'Incorrect username or password.';
+            return 'Invalid Credentials or too many failed attempts.';
         }
     } catch (RuntimeException) {
         // catch inutile
         security_log('error', 'Password verification failed.', ['user' => $username]);
-        return 'Login Failed';
+        return 'Login Failed.';
     }
 
     // return $user['id'];
@@ -116,7 +116,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         security_log('info', 'User logged in.', ['user' => $result['username']]);
         // $authenticated = true; inutile
         redirect_to('dashboard.php');
-        exit;
     }
 
     if (!$authenticated) {
