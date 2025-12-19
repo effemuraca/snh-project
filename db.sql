@@ -47,6 +47,7 @@ ON SCHEDULE EVERY 1 HOUR
 DO
     DELETE FROM password_reset_tokens
     WHERE created_at < NOW() - INTERVAL 1 HOUR;
+
 CREATE TABLE IF NOT EXISTS failed_login (
     user_id INT,
     occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -54,7 +55,7 @@ CREATE TABLE IF NOT EXISTS failed_login (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE EVENT failed_login_cleaner
+CREATE EVENT IF NOT EXISTS failed_login_cleaner
 ON SCHEDULE EVERY 1 HOUR
 STARTS CURRENT_TIMESTAMP
 DO
