@@ -1,87 +1,132 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-$message = '';
+
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
 $rawTokenGet = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
 $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenGet)) ? trim($rawTokenGet) : '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
+
+function evaluate_request() : string
+{
+    global $conn;
+
     $password = trim(filter_input(INPUT_POST, 'password') ?? '');
     $passwordConfirm = trim(filter_input(INPUT_POST, 'password_confirm') ?? '');
-    $hasError = false;
-    if (!$token || $password === '' || $passwordConfirm === '') {
-        $hasError = true;
-        $message = 'All fields are required.';
+    if ($password === '' || $passwordConfirm === '') {
+        return 'All fields are required.';
     } elseif ($password !== $passwordConfirm) {
-        $hasError = true;
-        $message = 'Passwords do not match.';
+        return 'Passwords do not match.';
     }
 
-    if (!$hasError) {
-        $stmt = mysqli_prepare($conn, 'SELECT id, user_id FROM password_reset_tokens WHERE token = ? LIMIT 1');
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, 's', $token);
-            mysqli_stmt_execute($stmt);
-            $result = mysqli_stmt_get_result($stmt);
-            if ($result && mysqli_num_rows($result) === 1) {
-                $row = mysqli_fetch_assoc($result);
-                mysqli_stmt_close($stmt);
-                // FIX: added hashing of passwords using Argon2id
-                try {
-                    $hashedPassword = hash_password_secure($password);
-                    $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
-                    if ($update) {
-                        mysqli_stmt_bind_param($update, 'si', $hashedPassword, $row['user_id']);
-                        mysqli_stmt_execute($update);
-                        mysqli_stmt_close($update);
-                    }
-                } catch (RuntimeException $exception) {
-                    $hasError = true;
-                    $message = 'Password hashing failed. Please try again.';
-                    security_log('error', 'Password hashing failed during reset.', [
-                        'user_id' => $row['user_id'],
-                    ]);
-                }
-
-                if (!$hasError) {
-                    $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
-                    if ($delete) {
-                        mysqli_stmt_bind_param($delete, 'i', $row['id']);
-                        mysqli_stmt_execute($delete);
-                        mysqli_stmt_close($delete);
-                    }
-
-                    // FIX: added secure_session_destroy to log out any existing sessions
-                    security_log('info', 'Password reset completed.', [
-                        'user_id' => $row['user_id'],
-                    ]);
-                    secure_session_destroy();
-                    redirect_to('login.php');
-                }
-            } else {
-                mysqli_stmt_close($stmt);
-                $hasError = true;
-                $message = 'Invalid or expired reset token.';
-                security_log('warning', 'Password reset attempt with invalid token.', [
-                    'token_state' => $token ? 'provided' : 'missing',
-                ]);
-            }
-        } else {
-            $hasError = true;
-            $message = 'Database error. Please try again.';
-        }
+    $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
+    if (!$token) {
+        security_log('warning', 'Password reset attempt with missing or invalid token.', [
+            'token_state' => $rawTokenPost ? 'invalid' : 'missing',
+        ]);
+        return 'Invalid or expired reset token.';
     }
 
-    if ($hasError && !$message) {
-        $message = 'Password reset failed. Please try again.';
+    $stmt = mysqli_prepare($conn, 'SELECT id, user_id, created_at FROM password_reset_tokens WHERE token = ? LIMIT 1');
+    if (!$stmt) {
+        security_log('error', 'Database error fetching password reset token.', []);
+        return 'An error occurred. Please try again later.';
     }
+
+    mysqli_stmt_bind_param($stmt, 's', $token);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
+    if (!$result) {
+        mysqli_stmt_close($stmt);
+        security_log('error', 'Failed to get result for password reset token.', []);
+        return 'An error occurred. Please try again later.';
+    }
+    if (mysqli_num_rows($result) === 0) {
+        mysqli_stmt_close($stmt);
+        security_log('warning', 'Password reset attempt with invalid token.', [
+            'token_state' => $token ? 'provided' : 'missing',
+        ]);
+        return 'Invalid or expired reset token.';
+    }
+
+    $row = mysqli_fetch_assoc($result);
+    if (new DateTime($row['created_at']) < (new DateTime("-5 minutes"))) {
+        mysqli_stmt_close($stmt);
+        security_log('warning', 'Password reset attempt with expired token.', [
+            'token_id' => $row['id'],
+        ]);
+        return 'Invalid or expired reset token.';
+    }
+    mysqli_stmt_close($stmt);
+
+    $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
+    if (!$delete) {
+        security_log('error', 'Database error preparing password reset token deletion.', [
+            'token_id' => $row['id'],
+        ]);
+        return 'An error occurred. Please try again later.';
+    }
+    
+    mysqli_stmt_bind_param($delete, 'i', $row['id']);
+    mysqli_stmt_execute($delete);
+    if (mysqli_stmt_affected_rows($delete) === 0) {
+        mysqli_stmt_close($delete);
+        security_log('error', 'Failed to delete password reset token after use.', [
+            'token_id' => $row['id'],
+        ]);
+        return 'An error occurred. Please try again later.';
+    }
+    mysqli_stmt_close($delete);
+
+    // FIX: added hashing of passwords using Argon2id
+    try {
+        $hashedPassword = hash_password_secure($password);
+    } catch (RuntimeException $exception) {
+        security_log('error', 'Password hashing failed during reset.', [
+            'user_id' => $row['user_id'],
+        ]);
+        return 'An error occurred. Please try again later.';
+    }
+    
+    $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
+    if (!$update) {
+        security_log('error', 'Database error preparing password update.', [
+            'user_id' => $row['user_id'],
+        ]);
+        return 'An error occurred. Please try again later.';
+    }
+
+    mysqli_stmt_bind_param($update, 'si', $hashedPassword, $row['user_id']);
+    mysqli_stmt_execute($update);
+    if (mysqli_stmt_affected_rows($update) === 0) {
+        mysqli_stmt_close($update);
+        security_log('error', 'Failed to update password during reset.', [
+            'user_id' => $row['user_id'],
+        ]);
+        return 'An error occurred. Please try again later.';
+    }
+    mysqli_stmt_close($update);
+
+    // FIX: added secure_session_destroy to log out any existing sessions
+    security_log('info', 'Password reset completed.', [
+        'user_id' => $row['user_id'],
+    ]);
+    secure_session_destroy();
+    redirect_to('login.php');
+    exit;
 }
+
+$message = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $message = evaluate_request();
+}
+
 $pageTitle = 'Set New Password';
 $bodyClass = 'auth-body';
 $hideNav = true;
+
 include __DIR__ . '/../partials/head.php';
 ?>
+
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Choose a new password</h1>
@@ -105,6 +150,7 @@ include __DIR__ . '/../partials/head.php';
         </form>
     </div>
 </main>
+
 <script>
 (function () {
     var form = document.getElementById('resetPasswordForm');
@@ -125,4 +171,5 @@ include __DIR__ . '/../partials/head.php';
     form.addEventListener('submit', validateMatch);
 })();
 </script>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

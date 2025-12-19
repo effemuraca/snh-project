@@ -62,11 +62,11 @@ if (class_exists(Logger::class)) {
 
 // FIX: secure session configuration
 session_start(
-     [
+    [
         "cookie_secure" => true,
         "cookie_httponly" => true,
         "cookie_samesite" => "Strict",
-     ]
+    ]
 );
 
 function redirect_to($path)
@@ -80,11 +80,11 @@ function redirect_to($path)
 }
 
 $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-
 if (!$conn) {
     // FIX: Use redirect instead of die to avoid leaking sensitive info
     redirect_to('error.php');
 }
+
 // FIX: Created security_log to standardize logging with context
 function security_log($level, $message, array $context = [])
 {
@@ -195,9 +195,11 @@ function send_reset_email($email, $token)
 {
     $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
     $subject = 'Password reset';
-    $message = 'Click the link to reset your password: ' . $link;
+    $message = 'Click the link to reset your password: ' . $link . "\n\n"
+             . 'This link will expire in 5 minutes. If you did not request a password reset, please ignore this email.';
     @mail($email, $subject, $message);
 }
+
 // FIX: Created secure password hashing and verification functions
 function hash_password_secure($password)
 {

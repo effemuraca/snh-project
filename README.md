@@ -18,7 +18,13 @@ SOURCE db.sql;
 
 2. Adjust database credentials and base URL in `app/config.php`.
 
-3. Serve the `public` directory with PHP:
+3. Install dependencies (required for logging):
+
+```bash
+php composer.phar install
+```
+
+4. Serve the `public` directory with PHP:
 
 ```powershell
 php -S localhost:8000 -t c:\Users\ferdi\Documents\GitHub\snh-project\public
