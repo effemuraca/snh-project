@@ -8,12 +8,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
     $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
     $rawContent = filter_input(INPUT_POST, 'content', FILTER_UNSAFE_RAW) ?? '';
-    $attackDetected = log_if_attack_pattern($rawAuthor, 'author', 'upload_lyric')
-        || log_if_attack_pattern($rawTitle, 'title', 'upload_lyric')
-        || log_if_attack_pattern($rawContent, 'content', 'upload_lyric');
-    $author = $attackDetected ? null : sanitize_author_name($rawAuthor);
-    $title = $attackDetected ? null : sanitize_song_title($rawTitle);
-    $content = $attackDetected ? null : sanitize_song_lyrics($rawContent);
+    $author = sanitize_author_name($rawAuthor);
+    $title = sanitize_song_title($rawTitle);
+    $content = sanitize_song_lyrics($rawContent);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     $hasError = false;
     if (!$author) {
