@@ -16,7 +16,7 @@ define('DB_USER', $env('DB_USER', 'root'));
 define('DB_PASS', $env('DB_PASS', ''));
 define('DB_NAME', $env('DB_NAME', 'music_site'));
 # FIX: Enforce HTTPS and HSTS settings
-define('FORCE_HTTPS', (bool)(int)$env('FORCE_HTTPS', 1));
+define('FORCE_HTTPS', (bool)(int)$env('FORCE_HTTPS', 0));
 define('HSTS_MAX_AGE', (int)$env('HSTS_MAX_AGE', 31536000));
 define('HSTS_INCLUDE_SUBDOMAINS', (bool)(int)$env('HSTS_INCLUDE_SUBDOMAINS', 1));
 
