@@ -3,21 +3,18 @@ require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
     $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
     $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
     $rawPasswordConfirm = filter_input(INPUT_POST, 'password_confirm') ?? '';
-    $attackDetected = log_if_attack_pattern($rawUsername, 'username', 'register')
-        || log_if_attack_pattern($rawEmail, 'email', 'register')
-        || log_if_attack_pattern($rawPassword, 'password', 'register');
 
-    $username = $attackDetected ? null : (preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null);
-    $email = $attackDetected ? null : filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
-    $password = $attackDetected ? '' : trim($rawPassword);
-    $passwordConfirm = $attackDetected ? '' : trim($rawPasswordConfirm);
+    $username = preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null;
+    $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
+    $password = trim($rawPassword);
+    $passwordConfirm = trim($rawPasswordConfirm);
     $hasError = false;
 
-    if ($attackDetected || !$username || !$email || $password === '' || $passwordConfirm === '') {
+    if (!$username || !$email || $password === '' || $passwordConfirm === '') {
         $hasError = true;
         $message = 'All fields are required.';
     } elseif ($password !== $passwordConfirm) {
@@ -47,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (mysqli_stmt_num_rows($stmtCheck) > 0) {
                 // Username or email already exists
                 $hasError = true;
-                $message = 'Username or email already registered.';
+                $message = 'A confirmation email has been sent to your email address.';
                 security_log('warning', 'Registration attempt with existing username or email.', [
                     'username_attempt' => $username,
                     'email_attempt' => $email,

@@ -8,7 +8,8 @@ CREATE TABLE IF NOT EXISTS users (
     password VARCHAR(255) NOT NULL,
     is_premium TINYINT(1) NOT NULL DEFAULT 0,
     is_admin TINYINT(1) NOT NULL DEFAULT 0,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    locked_until DATETIME DEFAULT NULL
 );
 
 CREATE TABLE IF NOT EXISTS lyrics (
@@ -46,3 +47,15 @@ ON SCHEDULE EVERY 1 HOUR
 DO
     DELETE FROM password_reset_tokens
     WHERE created_at < NOW() - INTERVAL 1 HOUR;
+CREATE TABLE IF NOT EXISTS failed_login (
+    user_id INT,
+    occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, occurred_at),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE EVENT failed_login_cleaner
+ON SCHEDULE EVERY 1 HOUR
+STARTS CURRENT_TIMESTAMP
+DO
+    DELETE FROM failed_login WHERE occurred_at < NOW() - INTERVAL 1 HOUR;
