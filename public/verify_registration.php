@@ -2,8 +2,7 @@
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 
-function verify_registration(string $token) {
-    global $conn
+function verify_registration(mysqli $conn, string $token): string {
     if (!$token) {
         return 'Something went wrong or verification window expired.';
     }
@@ -48,7 +47,7 @@ function verify_registration(string $token) {
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
     $token = $_GET['token'] ?? null;
-    $message = verify_registration($token);
+    $message = verify_registration($conn, $token);
 }
 
 $pageTitle = 'Verify Registration';
