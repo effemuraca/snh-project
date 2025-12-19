@@ -91,6 +91,7 @@ function authenticate(string $rawUsername, string $rawPassword): array|string {
             return 'Incorrect username or password.';
         }
     } catch (RuntimeException) {
+        // catch inutile
         security_log('error', 'Password verification failed.', ['user' => $username]);
         return 'Login Failed';
     }
@@ -104,62 +105,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
     $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
 
-    /*$username = preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null;
-    $password = trim($rawPassword);
-    if (!$username || $password === '') {
-        $error = 'All fields are required.';
-    } else {
-        $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE username = ? LIMIT 1');
-        if ($stmt) {
-            mysqli_stmt_bind_param($stmt, 's', $username);
-            mysqli_stmt_execute($stmt);
-            $result = mysqli_stmt_get_result($stmt);
-            if ($result && mysqli_num_rows($result) === 1) {
-                $userRow = mysqli_fetch_assoc($result);
-                    // FIX: check locked account
-                    if (strtotime($userRow['locked_until']) > time()) {
-                        $error = 'Login Failed';
-                    } else {
-                    $storedPassword = $userRow['password'] ?? '';
-                    $passwordMatches = false;
-                    // FIX: added password verification using Argon2id
-                    if ($storedPassword !== '') {
-                        try {
-                            $passwordMatches = verify_password_secure($password, $storedPassword);
-                        } catch (RuntimeException $exception) {
-                            security_log('error', 'Password verification failed.', ['user' => $username]);
-                        }
-                    }
-                    if ($passwordMatches) {
-                        // FIX: added session_regenerate_id to prevent session fixation attacks
-                        session_regenerate_id(true);
-                        $_SESSION['user'] = $userRow;
-                        $authenticated = true;
-                        security_log('info', 'User logged in.', ['user' => $username]);
-                        mysqli_stmt_close($stmt);
-                        redirect_to('dashboard.php');
-                    } else {
-                        $error = 'Incorrect username or password.';
-                        }
-                }
-            } else {
-                $error = 'Incorrect username or password.';
-            }
-            mysqli_stmt_close($stmt);
-        }*/
-        $result = authenticate($conn, $rawUsername, $rawPassword);
+    $result = authenticate($conn, $rawUsername, $rawPassword);
 
-        if (is_string($result)) {
-            $error = $result;
-        } else {
-            // FIX: added session_regenerate_id to prevent session fixation attacks
-            session_regenerate_id(true);
-            $_SESSION['user'] = $result;
-            security_log('info', 'User logged in.', ['user' => $result['username']]);
-            // $authenticated = true; inutile
-            redirect_to('dashboard.php');
-            exit;
-        }
+    if (is_string($result)) {
+        $error = $result;
+    } else {
+        // FIX: added session_regenerate_id to prevent session fixation attacks
+        session_regenerate_id(true);
+        $_SESSION['user'] = $result;
+        security_log('info', 'User logged in.', ['user' => $result['username']]);
+        // $authenticated = true; inutile
+        redirect_to('dashboard.php');
+        exit;
     }
 
     if (!$authenticated) {
@@ -170,6 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
+
 $pageTitle = 'Login';
 $bodyClass = 'auth-body';
 $hideNav = true;
