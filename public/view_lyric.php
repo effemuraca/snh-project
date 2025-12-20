@@ -16,7 +16,7 @@ function get_lyric_data() {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             redirect_to('error.php');
         }
-        if ($lyric['is_premium'] == 1 && $user['is_premium'] != 1 && $lyric['user_id'] != $user['id']) {
+        if ((int)$lyric['is_premium'] === 1 && (int)$user['is_premium'] !== 1 && (int)$lyric['user_id'] !== (int)$user['id']) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             redirect_to('error.php');
         }

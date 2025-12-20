@@ -24,7 +24,7 @@ function process_download() {
             ]);
             redirect_to('error.php');
         }
-        if ($audio['is_premium'] == 1 && $user['is_premium'] != 1 && $audio['user_id'] != $user['id']) {
+        if ((int)$audio['is_premium'] === 1 && (int)$user['is_premium'] !== 1 && (int)$audio['user_id'] !== (int)$user['id']) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             security_log('warning', 'Blocked unauthorized premium audio download.', [
                 'user_id' => $user['id'],
@@ -33,7 +33,21 @@ function process_download() {
             redirect_to('error.php');
         }
         $path = APP_ROOT . '/' . $audio['file_path'];
-        if (!file_exists($path)) {
+        
+        // FIX: Prevent Path Traversal
+        $realPath = realpath($path);
+        $baseDir = realpath(APP_ROOT . '/uploads/audio/');
+        
+        if ($realPath === false || strpos($realPath, $baseDir) !== 0) {
+             security_log('warning', 'Path traversal attempt blocked.', [
+                'user_id' => $user['id'],
+                'requested_path' => $path,
+                'resolved_path' => $realPath
+            ]);
+            redirect_to('error.php');
+        }
+
+        if (!file_exists($realPath)) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             security_log('warning', 'Download requested but file missing on disk.', [
                 'user_id' => $user['id'],
@@ -47,9 +61,9 @@ function process_download() {
             'title' => $audio['title'] ?? 'unknown',
         ]);
         header('Content-Type: audio/mpeg');
-        header('Content-Length: ' . filesize($path));
-        header('Content-Disposition: attachment; filename="' . basename($path) . '"');
-        readfile($path);
+        header('Content-Length: ' . filesize($realPath));
+        header('Content-Disposition: attachment; filename="' . basename($realPath) . '"');
+        readfile($realPath);
         exit;
     } catch (Exception $e) {
         security_log('error', 'Unhandled error during audio download.', [

@@ -9,7 +9,7 @@
             <a href="upload_lyric.php">Upload Lyrics</a>
             <a href="upload_audio.php">Upload Audio</a>
             <a href="catalog.php">Catalog</a>
-            <?php if ($user['is_admin'] == 1): ?>
+            <?php if ((int)$user['is_admin'] === 1): ?>
                 <a href="admin_users.php">Admin Panel</a>
             <?php endif; ?>
             <a href="profile.php" style="display: flex; align-items: center; gap: 8px;">
