@@ -21,7 +21,7 @@ function authenticate(mysqli $conn, string $rawEmail, string $rawPassword): arra
 
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? LIMIT 1');
+        $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? AND is_verified = 1 LIMIT 1');
         mysqli_stmt_bind_param($stmt, 's', $email);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);

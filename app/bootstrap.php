@@ -202,9 +202,9 @@ function send_reset_email($email, $token)
 }
 
 // FIX: send email
-function send_email($email, $type, $token, $page)
+function send_email($email, $type, $token)
 {
-    $headers = "From: no-reply@mydomain.com\r\n";
+    $headers = "From: no-reply@musichub.com\r\n";
     $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
 
     if($type === 'VerifyReg') {
@@ -217,13 +217,16 @@ function send_email($email, $type, $token, $page)
         $subject = 'Password reset';
         $message = 'Click the link to reset your password: ' . $link . "\n\n"
                 . 'This link will expire in 5 minutes. If you did not request a password reset, please ignore this email.';
+    } elseif ($type === 'AlertReg'){
+        $subject = 'Registration alert';
+        $message = "We detected a registration attempt using your email address.\n\n";
     } else {
         $subject = 'Security alert';    
         $message = "We detected a login attempt using your email address.\n\n"
                      . "If this was not you, please change your password immediately.";
     }
 
-    return mail($email, $subject, $message, $headers);  
+    return mail($email, $subject, $message, $headers);
 }
 
 // FIX: create verification token

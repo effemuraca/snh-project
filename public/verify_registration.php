@@ -30,7 +30,7 @@ function verify_registration(mysqli $conn, string $token): string {
         $stmt = null;
         $stmt = mysqli_prepare($conn, 'UPDATE users 
                                        SET is_verified = 1
-                                       WHERE user_id = ?');
+                                       WHERE id = ?');
         mysqli_stmt_bind_param($stmt, 'i', $user_id);
         mysqli_stmt_execute($stmt);
         if (mysqli_stmt_affected_rows($stmt) === 0) {
@@ -50,7 +50,7 @@ function verify_registration(mysqli $conn, string $token): string {
         }
         return 'Account succeessfully registered.';
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during registration account on the DB.', [
+        security_log('error', $e->getMessage(), [
                         'user_id' => $user_id,
                     ]);
         return 'Invalid or expired token.';

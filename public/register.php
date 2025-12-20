@@ -38,7 +38,7 @@ function register_user(mysqli $conn, string $rawUsername, string $rawEmail, stri
             security_log('warning', 'Registration attempt with existing email.', [
                 'email_attempt' => $email,
             ]);
-            send_email($email, 'Alert', null, null);
+            send_email($email, 'AlertReg', null, null);
             return 'A confirmation email has been sent to your email address.';
         }
     } catch (mysqli_sql_exception $e) {
@@ -119,7 +119,7 @@ function register_user(mysqli $conn, string $rawUsername, string $rawEmail, stri
         ]);
         return 'Something went wrong.';
     }
-    if (!send_email($email, 'VerifyReg', $token, 'verify_registration')) {
+    if (!send_email($email, 'VerifyReg', $token)) {
             security_log('error', 'Error during send email for registration verification.', [
                 'user_id' => $user_id,
                 'username' => $username,

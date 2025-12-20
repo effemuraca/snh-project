@@ -68,6 +68,19 @@ STARTS CURRENT_TIMESTAMP
 DO
     DELETE FROM failed_login WHERE occurred_at < NOW() - INTERVAL 1 HOUR;
 
+CREATE TABLE IF NOT EXISTS failed_password_change (
+    user_id INT NOT NULL,
+    occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, occurred_at),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE EVENT IF NOT EXISTS failed_password_change_cleaner
+ON SCHEDULE EVERY 1 HOUR
+STARTS CURRENT_TIMESTAMP
+DO
+    DELETE FROM failed_password_change WHERE occurred_at < NOW() - INTERVAL 1 HOUR;
+
 CREATE TABLE IF NOT EXISTS verification_token (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
@@ -88,9 +101,7 @@ CREATE TRIGGER before_insert_verification_token
 BEFORE INSERT ON verification_token
 FOR EACH ROW
 BEGIN
-    IF NEW.expires_at IS NULL THEN
-        SET NEW.expires_at = CURRENT_TIMESTAMP + INTERVAL 10 MINUTE;
-    END IF;
+    SET NEW.expires_at = CURRENT_TIMESTAMP + INTERVAL 10 MINUTE;
 END$$
 
 DELIMITER ;
