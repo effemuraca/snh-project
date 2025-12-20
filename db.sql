@@ -76,16 +76,16 @@ CREATE TABLE IF NOT EXISTS verification_token (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE EVENT IF NOT EXISTS delete_expired_tokens
+CREATE EVENT IF NOT EXISTS delete_expired_verification_tokens
 ON SCHEDULE EVERY 1 HOUR
 DO
-    DELETE FROM token_verification
+    DELETE FROM verification_token
     WHERE expires_at < NOW() - INTERVAL 1 HOUR;
 
 DELIMITER $$
 
-CREATE TRIGGER before_insert_token_verification
-BEFORE INSERT ON token_verification
+CREATE TRIGGER before_insert_verification_token
+BEFORE INSERT ON verification_token
 FOR EACH ROW
 BEGIN
     IF NEW.expires_at IS NULL THEN

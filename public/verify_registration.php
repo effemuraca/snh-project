@@ -11,7 +11,7 @@ function verify_registration(mysqli $conn, string $token): string {
     try {
         $stmt = null;
         $stmt = mysqli_prepare($conn,
-            "SELECT user_id FROM token_verification 
+            "SELECT user_id FROM verification_token 
             WHERE token = ? AND expires_at > NOW()"
         );
         mysqli_stmt_bind_param($stmt, 's', $token);
@@ -32,7 +32,7 @@ function verify_registration(mysqli $conn, string $token): string {
                                        SET is_verified = 1
                                        WHERE user_id = ?');
         mysqli_stmt_bind_param($stmt, 'i', $user_id);
-        mysqli_stmt_execute($stmt)
+        mysqli_stmt_execute($stmt);
         if (mysqli_stmt_affected_rows($stmt) === 0) {
             security_log('error', 'Could not update user verified status on DB.', [
                 'user_id' => $user_id,

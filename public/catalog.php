@@ -3,54 +3,53 @@ require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
 // FIX: added sanitization and prepared statements to prevent SQL injection
-$lyricsResult = null;
-if ($user['is_premium'] == 1) {
-    $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
-    if ($lyricsStmt) {
+$lyrics = [];
+$audios = [];
+
+$lyricsStmt = null;
+try {
+    if ($user['is_premium'] == 1) {
+        $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
         mysqli_stmt_execute($lyricsStmt);
         $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
-    }
-} else {
-    $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
-    if ($lyricsStmt) {
+    } else {
+        $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
         mysqli_stmt_bind_param($lyricsStmt, 'i', $user['id']);
         mysqli_stmt_execute($lyricsStmt);
         $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
     }
+    while ($row = mysqli_fetch_assoc($lyricsResult)) {
+        $lyrics[] = $row;
+    }
+} catch (mysqli_sql_exception $e) {
+    security_log('error', 'Error fetching lyrics for catalog.');
+} finally {
+    if ($lyricsStmt) {
+        mysqli_stmt_close($lyricsStmt);
+    }
 }
 
-$audiosResult = null;
-if ($user['is_premium'] == 1) {
-    $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
-    if ($audiosStmt) {
+$audiosStmt = null;
+try {
+    if ($user['is_premium'] == 1) {
+        $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
         mysqli_stmt_execute($audiosStmt);
         $audiosResult = mysqli_stmt_get_result($audiosStmt);
-    }
-} else {
-    $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
-    if ($audiosStmt) {
+    } else {
+        $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
         mysqli_stmt_bind_param($audiosStmt, 'i', $user['id']);
         mysqli_stmt_execute($audiosStmt);
         $audiosResult = mysqli_stmt_get_result($audiosStmt);
     }
-}
-$lyrics = [];
-$audios = [];
-if ($lyricsResult) {
-    while ($row = mysqli_fetch_assoc($lyricsResult)) {
-        $lyrics[] = $row;
-    }
-}
-if ($audiosResult) {
     while ($row = mysqli_fetch_assoc($audiosResult)) {
         $audios[] = $row;
     }
-}
-if (isset($lyricsStmt) && $lyricsStmt) {
-    mysqli_stmt_close($lyricsStmt);
-}
-if (isset($audiosStmt) && $audiosStmt) {
-    mysqli_stmt_close($audiosStmt);
+} catch (mysqli_sql_exception $e) {
+    security_log('error', 'Error fetching audios for catalog.');
+} finally {
+    if ($audiosStmt) {
+        mysqli_stmt_close($audiosStmt);
+    }
 }
 $pageTitle = 'Catalog';
 include __DIR__ . '/../partials/head.php';

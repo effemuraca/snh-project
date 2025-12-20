@@ -79,6 +79,7 @@ function redirect_to($path)
     exit;
 }
 
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 if (!$conn) {
     // FIX: Use redirect instead of die to avoid leaking sensitive info
@@ -227,13 +228,14 @@ function send_email($email, $type, $token, $page)
 
 // FIX: create verification token
 function create_verification_token ($user_id) {
+    global $conn;
     for ($i = 0; $i < 3; $i++) {
         $token = bin2hex(random_bytes(32));
         $stmt = null;
         try {
-            $stmt = $conn->prepare('INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
-            $stmt->bind_param('is', $user_id, $token);
-            $stmt->execute();
+            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
+            mysqli_stmt_bind_param($stmt, 'is', $user_id, $token);
+            mysqli_stmt_execute($stmt);
             return $token;
         } catch (mysqli_sql_exception $e) {
             if ($e->getCode() !== 1062) {
@@ -241,7 +243,7 @@ function create_verification_token ($user_id) {
             }
         } finally {
             if ($stmt) {
-                $stmt->close();
+                mysqli_stmt_close($stmt);
             }
         }
     }
@@ -250,18 +252,19 @@ function create_verification_token ($user_id) {
 
 // FIX: delete verification token
 function delete_verification_token ($token) {
+    global $conn;
     $stmt = null;
     try {
-        $stmt = $conn->prepare('DELETE FROM verification_token
+        $stmt = mysqli_prepare($conn, 'DELETE FROM verification_token
                                 WHERE token = ?');
-        $stmt->bind_param('s', $token);
-        $stmt->execute();
+        mysqli_stmt_bind_param($stmt, 's', $token);
+        mysqli_stmt_execute($stmt);
         return true;
     } catch (mysqli_sql_exception $e) {
         return false;
     } finally {
         if ($stmt) {
-            $stmt->close();
+            mysqli_stmt_close($stmt);
         }
     }
     return false;

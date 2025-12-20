@@ -9,21 +9,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($userId) {
         $changes = [];
         if (isset($_POST['toggle_premium'])) {
-            $stmt = mysqli_prepare($conn, 'UPDATE users SET is_premium = 1 - is_premium WHERE id = ?');
-            if ($stmt) {
+            $stmt = null;
+            try {
+                $stmt = mysqli_prepare($conn, 'UPDATE users SET is_premium = 1 - is_premium WHERE id = ?');
                 mysqli_stmt_bind_param($stmt, 'i', $userId);
                 mysqli_stmt_execute($stmt);
-                mysqli_stmt_close($stmt);
                 $changes[] = 'premium';
+            } catch (mysqli_sql_exception $e) {
+                security_log('error', 'Error toggling premium status.', ['user_id' => $userId]);
+            } finally {
+                if ($stmt) {
+                    mysqli_stmt_close($stmt);
+                }
             }
         }
         if (isset($_POST['toggle_admin'])) {
-            $stmt = mysqli_prepare($conn, 'UPDATE users SET is_admin = 1 - is_admin WHERE id = ?');
-            if ($stmt) {
+            $stmt = null;
+            try {
+                $stmt = mysqli_prepare($conn, 'UPDATE users SET is_admin = 1 - is_admin WHERE id = ?');
                 mysqli_stmt_bind_param($stmt, 'i', $userId);
                 mysqli_stmt_execute($stmt);
-                mysqli_stmt_close($stmt);
                 $changes[] = 'admin';
+            } catch (mysqli_sql_exception $e) {
+                security_log('error', 'Error toggling admin status.', ['user_id' => $userId]);
+            } finally {
+                if ($stmt) {
+                    mysqli_stmt_close($stmt);
+                }
             }
         }
         if ($changes) {
@@ -46,21 +58,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     redirect_to('admin_users.php');
 }
-$stmt = mysqli_prepare($conn, 'SELECT * FROM users ORDER BY created_at DESC');
-$usersResult = null;
-if ($stmt) {
+
+$users = [];
+$stmt = null;
+try {
+    $stmt = mysqli_prepare($conn, 'SELECT * FROM users ORDER BY created_at DESC');
     mysqli_stmt_execute($stmt);
     $usersResult = mysqli_stmt_get_result($stmt);
-}
-$users = [];
-if ($usersResult) {
     while ($row = mysqli_fetch_assoc($usersResult)) {
         $users[] = $row;
     }
+} catch (mysqli_sql_exception $e) {
+    security_log('error', 'Error fetching users for admin panel.');
+} finally {
+    if ($stmt) {
+        mysqli_stmt_close($stmt);
+    }
 }
-if ($stmt) {
-    mysqli_stmt_close($stmt);
-}
+
 $pageTitle = 'Admin Panel';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';

@@ -15,55 +15,54 @@ function evaluate_request() : string
         return 'Username is required.';
     }
 
-    $stmt = mysqli_prepare($conn, 'SELECT email, id FROM users WHERE username = ? LIMIT 1');
-    if (!$stmt) {
+    $stmt = null;
+    $user = null;
+    try {
+        $stmt = mysqli_prepare($conn, 'SELECT email, id FROM users WHERE username = ? LIMIT 1');
+        mysqli_stmt_bind_param($stmt, 's', $username);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        if ($result && mysqli_num_rows($result) > 0) {
+            $user = mysqli_fetch_assoc($result);
+        }
+    } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error fetching user for password reset.', [
             'username' => $username,
         ]);
         return 'An error occurred. Please try again later.';
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
     }
 
-    mysqli_stmt_bind_param($stmt, 's', $username);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    if (!$result) {
-        mysqli_stmt_close($stmt);
-        security_log('error', 'Failed to get result for user fetch during password reset.', [
-            'username' => $username,
-        ]);
-        return 'An error occurred. Please try again later.';
-    }
-    if (mysqli_num_rows($result) === 0) {
-        mysqli_stmt_close($stmt);
+    if (!$user) {
         security_log('notice', 'Password reset requested for unknown username.', [
             'username' => $username,
         ]);
-        return 'Reset link sent to ' . htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') . '.';
+        return 'If the username exists, a reset link has been sent to the registered email.';
     }
-    $user = mysqli_fetch_assoc($result);
-    mysqli_stmt_close($stmt);
     
     $token = bin2hex(random_bytes(16));
-    $insert = mysqli_prepare($conn, 'INSERT INTO password_reset_tokens (user_id, token, created_at) VALUES (?, ?, NOW())');
-    if (!$insert) {
-        security_log('error', 'Database error inserting password reset token.', [
-            'user_id' => $user['id'],
-            'username' => $username,
-        ]);
-        return 'An error occurred. Please try again later.';
-    }
-    
-    mysqli_stmt_bind_param($insert, 'is', $user['id'], $token);
-    mysqli_stmt_execute($insert);
-    if (mysqli_stmt_affected_rows($insert) === 0) {
-        mysqli_stmt_close($insert);
+    $insert = null;
+    try {
+        $insert = mysqli_prepare($conn, 'INSERT INTO password_reset_tokens (user_id, token, created_at) VALUES (?, ?, NOW())');
+        mysqli_stmt_bind_param($insert, 'is', $user['id'], $token);
+        mysqli_stmt_execute($insert);
+        if (mysqli_stmt_affected_rows($insert) === 0) {
+            throw new Exception('No rows affected');
+        }
+    } catch (Exception $e) {
         security_log('error', 'Failed to insert password reset token.', [
             'user_id' => $user['id'],
             'username' => $username,
         ]);
         return 'An error occurred. Please try again later.';
+    } finally {
+        if ($insert) {
+            mysqli_stmt_close($insert);
+        }
     }
-    mysqli_stmt_close($insert);
 
     send_reset_email($user['email'], $token);
     security_log('info', 'Password reset token issued.', [

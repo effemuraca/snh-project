@@ -3,37 +3,41 @@ require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
 // FIX: added sanitization and prepared statements to prevent SQL injection
-$lyricsStmt = mysqli_prepare($conn, 'SELECT * FROM lyrics WHERE user_id = ? ORDER BY created_at DESC');
-$lyricsResult = null;
-if ($lyricsStmt) {
+$myLyrics = [];
+$myAudios = [];
+
+$lyricsStmt = null;
+try {
+    $lyricsStmt = mysqli_prepare($conn, 'SELECT * FROM lyrics WHERE user_id = ? ORDER BY created_at DESC');
     mysqli_stmt_bind_param($lyricsStmt, 'i', $user['id']);
     mysqli_stmt_execute($lyricsStmt);
     $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
-}
-$audioStmt = mysqli_prepare($conn, 'SELECT * FROM audios WHERE user_id = ? ORDER BY created_at DESC');
-$audioResult = null;
-if ($audioStmt) {
-    mysqli_stmt_bind_param($audioStmt, 'i', $user['id']);
-    mysqli_stmt_execute($audioStmt);
-    $audioResult = mysqli_stmt_get_result($audioStmt);
-}
-$myLyrics = [];
-$myAudios = [];
-if ($lyricsResult) {
     while ($row = mysqli_fetch_assoc($lyricsResult)) {
         $myLyrics[] = $row;
     }
+} catch (mysqli_sql_exception $e) {
+    security_log('error', 'Error fetching lyrics for dashboard.', ['user_id' => $user['id']]);
+} finally {
+    if ($lyricsStmt) {
+        mysqli_stmt_close($lyricsStmt);
+    }
 }
-if ($audioResult) {
+
+$audioStmt = null;
+try {
+    $audioStmt = mysqli_prepare($conn, 'SELECT * FROM audios WHERE user_id = ? ORDER BY created_at DESC');
+    mysqli_stmt_bind_param($audioStmt, 'i', $user['id']);
+    mysqli_stmt_execute($audioStmt);
+    $audioResult = mysqli_stmt_get_result($audioStmt);
     while ($row = mysqli_fetch_assoc($audioResult)) {
         $myAudios[] = $row;
     }
-}
-if ($lyricsStmt) {
-    mysqli_stmt_close($lyricsStmt);
-}
-if ($audioStmt) {
-    mysqli_stmt_close($audioStmt);
+} catch (mysqli_sql_exception $e) {
+    security_log('error', 'Error fetching audios for dashboard.', ['user_id' => $user['id']]);
+} finally {
+    if ($audioStmt) {
+        mysqli_stmt_close($audioStmt);
+    }
 }
 $pageTitle = 'Dashboard';
 include __DIR__ . '/../partials/head.php';

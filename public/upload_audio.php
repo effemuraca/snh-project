@@ -49,26 +49,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Failed to upload audio file.';
         } else if (!$hasError) {
             $relativePath = UPLOAD_RELATIVE_PATH . $filename;
-            $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
-            if ($stmt) {
+            $stmt = null;
+            try {
+                $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
                 mysqli_stmt_bind_param($stmt, 'isssi', $user['id'], $author, $title, $relativePath, $isPremium);
-                if (mysqli_stmt_execute($stmt)) {
-                    security_log('info', 'Audio upload recorded.', [
-                        'user_id' => $user['id'],
-                        'author' => $author,
-                        'title' => $title,
-                        'file' => $filename,
-                    ]);
-                    mysqli_stmt_close($stmt);
-                    redirect_to('dashboard.php');
-                } else {
-                    $hasError = true;
-                    $error = 'Failed to save audio info. Please try again.';
-                }
-                mysqli_stmt_close($stmt);
-            } else {
+                mysqli_stmt_execute($stmt);
+                security_log('info', 'Audio upload recorded.', [
+                    'user_id' => $user['id'],
+                    'author' => $author,
+                    'title' => $title,
+                    'file' => $filename,
+                ]);
+                redirect_to('dashboard.php');
+            } catch (mysqli_sql_exception $e) {
                 $hasError = true;
-                $error = 'Database error. Please try again.';
+                $error = 'Failed to save audio info. Please try again.';
+                security_log('error', 'Database error during audio upload.', ['user_id' => $user['id']]);
+            } finally {
+                if ($stmt) {
+                    mysqli_stmt_close($stmt);
+                }
             }
         }
     }

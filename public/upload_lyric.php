@@ -25,25 +25,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$hasError) {
-        $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, author, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
-        if ($stmt) {
+        $stmt = null;
+        try {
+            $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, author, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
             mysqli_stmt_bind_param($stmt, 'isssi', $user['id'], $author, $title, $content, $isPremium);
-            if (mysqli_stmt_execute($stmt)) {
-                security_log('info', 'Lyric upload recorded.', [
-                    'user_id' => $user['id'],
-                    'author' => $author,
-                    'title' => $title,
-                ]);
-                mysqli_stmt_close($stmt);
-                redirect_to('dashboard.php');
-            } else {
-                $hasError = true;
-                $error = 'Failed to save lyric. Please try again.';
-            }
-            mysqli_stmt_close($stmt);
-        } else {
+            mysqli_stmt_execute($stmt);
+            security_log('info', 'Lyric upload recorded.', [
+                'user_id' => $user['id'],
+                'author' => $author,
+                'title' => $title,
+            ]);
+            redirect_to('dashboard.php');
+        } catch (mysqli_sql_exception $e) {
             $hasError = true;
-            $error = 'Database error. Please try again.';
+            $error = 'Failed to save lyric. Please try again.';
+            security_log('error', 'Database error during lyric upload.', ['user_id' => $user['id']]);
+        } finally {
+            if ($stmt) {
+                mysqli_stmt_close($stmt);
+            }
         }
     }
 
