@@ -219,11 +219,10 @@ function send_email($email, $type, $token)
                 . 'This link will expire in 5 minutes. If you did not request a password reset, please ignore this email.';
     } elseif ($type === 'AlertReg'){
         $subject = 'Registration alert';
-        $message = "We detected a registration attempt using your email address.\n\n";
+        $message = "We detected a registration attempt using your email address.\n\n If it was you, please ingore this email.";
     } else {
         $subject = 'Security alert';    
-        $message = "We detected a login attempt using your email address.\n\n"
-                 . "If this was not you, please change your password immediately.";
+        $message = "We detected potentially suspicious activity with your account. Please change your password immediately.";
     }
 
     return mail($email, $subject, $message, $headers);
