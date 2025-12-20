@@ -2,48 +2,50 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
-// FIX: added sanitization and prepared statements to prevent SQL injection
-$id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-if (!$id) {
-    redirect_to('error.php');
-}
-$stmt = null;
-$lyric = null;
-try {
-    $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE lyrics.id = ? LIMIT 1');
-    mysqli_stmt_bind_param($stmt, 'i', $id);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    if ($result && mysqli_num_rows($result) === 1) {
-        $lyric = mysqli_fetch_assoc($result);
+function get_lyric_data() {
+    global $user;
+    // FIX: added sanitization and prepared statements to prevent SQL injection
+    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (!$id) {
+        redirect_to('error.php');
     }
-} catch (mysqli_sql_exception $e) {
-    security_log('error', 'Error fetching lyric for view.', ['lyric_id' => $id]);
-    redirect_to('error.php');
-} finally {
-    if ($stmt) {
-        mysqli_stmt_close($stmt);
+    try {
+        $lyric = db_get_lyric_with_user($id);
+
+        if (!$lyric) {
+            // FIX: Use redirect instead of die to avoid leaking sensitive info
+            redirect_to('error.php');
+        }
+        if ($lyric['is_premium'] == 1 && $user['is_premium'] != 1 && $lyric['user_id'] != $user['id']) {
+            // FIX: Use redirect instead of die to avoid leaking sensitive info
+            redirect_to('error.php');
+        }
+        return $lyric;
+    } catch (Exception $e) {
+        security_log('error', 'Failed to retrieve lyric for view.', [
+            'requested_id' => $id,
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
+        redirect_to('error.php');
     }
 }
 
-if (!$lyric) {
-    // FIX: Use redirect instead of die to avoid leaking sensitive info
-    redirect_to('error.php');
-}
-if ($lyric['is_premium'] == 1 && $user['is_premium'] != 1 && $lyric['user_id'] != $user['id']) {
-    // FIX: Use redirect instead of die to avoid leaking sensitive info
-    redirect_to('error.php');
-}
-$pageTitle = $lyric['title'];
+$lyric = get_lyric_data();
+$safeTitle = htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8');
+$safeAuthor = htmlspecialchars($lyric['author'] ?? '', ENT_QUOTES, 'UTF-8');
+$safeUsername = htmlspecialchars($lyric['username'] ?? '', ENT_QUOTES, 'UTF-8');
+$safeContent = nl2br(htmlspecialchars($lyric['content'] ?? '', ENT_QUOTES, 'UTF-8'));
+$pageTitle = $safeTitle;
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
 <main class="layout narrow">
     <section class="panel">
-        <h1><?php echo $lyric['title']; ?></h1>
-        <p class="meta">Author: <?php echo $lyric['author']; ?> &middot; Uploaded by <?php echo $lyric['username']; ?></p>
+        <h1><?php echo $safeTitle; ?></h1>
+        <p class="meta">Author: <?php echo $safeAuthor; ?> &middot; Uploaded by <?php echo $safeUsername; ?></p>
         <?php if ($lyric['is_premium']): ?><p class="tag">Premium</p><?php endif; ?>
-        <pre class="lyrics-block"><?php echo $lyric['content']; ?></pre>
+        <pre class="lyrics-block"><?php echo $safeContent; ?></pre>
     </section>
 </main>
 <?php include __DIR__ . '/../partials/footer.php'; ?>

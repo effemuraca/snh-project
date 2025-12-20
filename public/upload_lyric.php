@@ -2,8 +2,10 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
-$error = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+function evaluate_request() : string
+{
+    global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
     $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
@@ -12,49 +14,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $title = sanitize_song_title($rawTitle);
     $content = sanitize_song_lyrics($rawContent);
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
-    $hasError = false;
+    
     if (!$author) {
-        $hasError = true;
-        $error = 'Author is required.';
+        return 'Author is required.';
     } elseif (!$title) {
-        $hasError = true;
-        $error = 'Title is required.';
+        return 'Title is required.';
     } elseif (!$content) {
-        $hasError = true;
-        $error = 'Lyrics content is required.';
+        return 'Lyrics content is required.';
     }
 
-    if (!$hasError) {
-        $stmt = null;
-        try {
-            $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, author, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
-            mysqli_stmt_bind_param($stmt, 'isssi', $user['id'], $author, $title, $content, $isPremium);
-            mysqli_stmt_execute($stmt);
-            security_log('info', 'Lyric upload recorded.', [
-                'user_id' => $user['id'],
-                'author' => $author,
-                'title' => $title,
-            ]);
-            redirect_to('dashboard.php');
-        } catch (mysqli_sql_exception $e) {
-            $hasError = true;
-            $error = 'Failed to save lyric. Please try again.';
-            security_log('error', 'Database error during lyric upload.', ['user_id' => $user['id']]);
-        } finally {
-            if ($stmt) {
-                mysqli_stmt_close($stmt);
-            }
-        }
-    }
-
-    if ($hasError) {
-        security_log('warning', 'Lyric upload failed.', [
+    try {
+        db_insert_lyric($user['id'], $author, $title, $content, $isPremium);
+        security_log('info', 'Lyric upload recorded.', [
             'user_id' => $user['id'],
-            'author' => $author ?? 'invalid',
-            'title' => $title ?? 'invalid',
+            'author' => $author,
+            'title' => $title,
         ]);
+        redirect_to('dashboard.php');
+    } catch (Exception $e) {
+        security_log('error', 'Database error during lyric upload.', ['user_id' => $user['id']]);
+        return 'Failed to save lyric. Please try again.';
+    }
+    return '';
+}
+
+$error = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        $error = evaluate_request();
+        if ($error) {
+            security_log('warning', 'Lyric upload failed.', [
+                'user_id' => $user['id'],
+                'error' => $error,
+            ]);
+        }
+    } catch (Exception $e) {
+        security_log('error', 'Unhandled error during lyric upload.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
+        $error = 'Failed to save lyric. Please try again.';
     }
 }
+
 $pageTitle = 'Upload Lyrics';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
@@ -63,7 +65,7 @@ include __DIR__ . '/../partials/nav.php';
     <section class="panel">
         <h1>Upload Lyrics</h1>
         <?php if ($error): ?>
-            <p class="error flash"><?php echo $error; ?></p>
+            <p class="error flash"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php endif; ?>
         <form method="POST" class="stack-form">
             <label>Author</label>

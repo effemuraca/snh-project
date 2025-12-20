@@ -176,21 +176,7 @@ function require_admin()
     }
 }
 
-// FIX: Added refresh_session_user to update session user data
-function refresh_session_user($conn, $userId)
-{
-    $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE id = ? LIMIT 1');
-    if (!$stmt) {
-        return;
-    }
-    mysqli_stmt_bind_param($stmt, 'i', $userId);
-    mysqli_stmt_execute($stmt);
-    $result = mysqli_stmt_get_result($stmt);
-    if ($result && mysqli_num_rows($result) === 1) {
-        $_SESSION['user'] = mysqli_fetch_assoc($result);
-    }
-    mysqli_stmt_close($stmt);
-}
+require_once __DIR__ . '/db_functions.php';
 
 function send_reset_email($email, $token)
 {
@@ -226,52 +212,6 @@ function send_email($email, $type, $token)
     }
 
     return mail($email, $subject, $message, $headers);
-}
-
-// FIX: create verification token
-function create_verification_token($user_id)
-{
-    global $conn;
-    for ($i = 0; $i < 3; $i++) {
-        $token = bin2hex(random_bytes(32));
-        $stmt = null;
-        try {
-            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
-            mysqli_stmt_bind_param($stmt, 'is', $user_id, $token);
-            mysqli_stmt_execute($stmt);
-            return $token;
-        } catch (mysqli_sql_exception $e) {
-            if ($e->getCode() !== 1062) {
-                return false;
-            }
-        } finally {
-            if ($stmt) {
-                mysqli_stmt_close($stmt);
-            }
-        }
-    }
-    return false;
-}
-
-// FIX: delete verification token
-function delete_verification_token($token)
-{
-    global $conn;
-    $stmt = null;
-    try {
-        $stmt = mysqli_prepare($conn, 'DELETE FROM verification_token
-                                WHERE token = ?');
-        mysqli_stmt_bind_param($stmt, 's', $token);
-        mysqli_stmt_execute($stmt);
-        return true;
-    } catch (mysqli_sql_exception $e) {
-        return false;
-    } finally {
-        if ($stmt) {
-            mysqli_stmt_close($stmt);
-        }
-    }
-    return false;
 }
 
 // FIX: Created secure password hashing and verification functions

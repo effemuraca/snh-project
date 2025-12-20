@@ -2,55 +2,24 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
-// FIX: added sanitization and prepared statements to prevent SQL injection
-$lyrics = [];
-$audios = [];
 
-$lyricsStmt = null;
-try {
-    if ($user['is_premium'] == 1) {
-        $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
-        mysqli_stmt_execute($lyricsStmt);
-        $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
-    } else {
-        $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
-        mysqli_stmt_bind_param($lyricsStmt, 'i', $user['id']);
-        mysqli_stmt_execute($lyricsStmt);
-        $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
-    }
-    while ($row = mysqli_fetch_assoc($lyricsResult)) {
-        $lyrics[] = $row;
-    }
-} catch (mysqli_sql_exception $e) {
-    security_log('error', 'Error fetching lyrics for catalog.');
-} finally {
-    if ($lyricsStmt) {
-        mysqli_stmt_close($lyricsStmt);
+function get_catalog_data() {
+    global $user;
+    try {
+        $lyrics = db_get_lyrics($user['id'], $user['is_premium']);
+        $audios = db_get_audios($user['id'], $user['is_premium']);
+        return [$lyrics, $audios];
+    } catch (Exception $e) {
+        security_log('error', 'Failed to load catalog data.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
+        return [[], []];
     }
 }
 
-$audiosStmt = null;
-try {
-    if ($user['is_premium'] == 1) {
-        $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
-        mysqli_stmt_execute($audiosStmt);
-        $audiosResult = mysqli_stmt_get_result($audiosStmt);
-    } else {
-        $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
-        mysqli_stmt_bind_param($audiosStmt, 'i', $user['id']);
-        mysqli_stmt_execute($audiosStmt);
-        $audiosResult = mysqli_stmt_get_result($audiosStmt);
-    }
-    while ($row = mysqli_fetch_assoc($audiosResult)) {
-        $audios[] = $row;
-    }
-} catch (mysqli_sql_exception $e) {
-    security_log('error', 'Error fetching audios for catalog.');
-} finally {
-    if ($audiosStmt) {
-        mysqli_stmt_close($audiosStmt);
-    }
-}
+list($lyrics, $audios) = get_catalog_data();
+
 $pageTitle = 'Catalog';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
@@ -62,11 +31,11 @@ include __DIR__ . '/../partials/nav.php';
             <?php foreach ($lyrics as $row): ?>
                 <li>
                     <div>
-                        <strong><?php echo $row['title']; ?></strong>
-                        <span>by <?php echo $row['author']; ?> (<?php echo $row['username']; ?>)</span>
+                        <strong><?php echo htmlspecialchars($row['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <span>by <?php echo htmlspecialchars($row['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</span>
                         <?php if ($row['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
-                    <a href="view_lyric.php?id=<?php echo $row['id']; ?>">View</a>
+                    <a href="view_lyric.php?id=<?php echo (int)($row['id'] ?? 0); ?>">View</a>
                 </li>
             <?php endforeach; ?>
             <?php if (!$lyrics): ?>
@@ -80,11 +49,11 @@ include __DIR__ . '/../partials/nav.php';
             <?php foreach ($audios as $row): ?>
                 <li>
                     <div>
-                        <strong><?php echo $row['title']; ?></strong>
-                        <span>by <?php echo $row['author']; ?> (<?php echo $row['username']; ?>)</span>
+                        <strong><?php echo htmlspecialchars($row['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <span>by <?php echo htmlspecialchars($row['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</span>
                         <?php if ($row['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
-                    <a href="download_audio.php?id=<?php echo $row['id']; ?>">Download</a>
+                    <a href="download_audio.php?id=<?php echo (int)($row['id'] ?? 0); ?>">Download</a>
                 </li>
             <?php endforeach; ?>
             <?php if (!$audios): ?>

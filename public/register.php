@@ -3,7 +3,7 @@ require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 
 // FIX: added function to handle user registration with security improvements
-function register_user(mysqli $conn, string $rawUsername, string $rawEmail, string $rawPassword, string $rawPasswordConfirm): string {
+function register_user(string $rawUsername, string $rawEmail, string $rawPassword, string $rawPasswordConfirm): string {
     $username = preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null;
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
@@ -17,122 +17,77 @@ function register_user(mysqli $conn, string $rawUsername, string $rawEmail, stri
         return 'Passwords do not match.';
     }
 
-    // FIX: added hashing of passwords using Argon2id
     try {
-        $hashedPassword = hash_password_secure($password);
-    } catch (RuntimeException $exception) {
-        security_log('error', 'Password hashing failed during registration.', [
-            'username_attempt' => $username,
-        ]);
-        return 'Something went wrong.';
-    }
+        // FIX: added hashing of passwords using Argon2id
+        try {
+            $hashedPassword = hash_password_secure($password);
+        } catch (RuntimeException $exception) {
+            security_log('error', 'Password hashing failed during registration.', [
+                'username_attempt' => $username,
+            ]);
+            return 'Something went wrong.';
+        }
 
-    // Verify email uniqueness
-    $stmtEmail = null;
-    try{
-        $stmtEmail = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmtEmail, 's', $email);
-        mysqli_stmt_execute($stmtEmail);
-        mysqli_stmt_store_result($stmtEmail);
-        if (mysqli_stmt_num_rows($stmtEmail) > 0) {
+        // Verify email uniqueness
+        if (db_check_email_exists($email)) {
             security_log('warning', 'Registration attempt with existing email.', [
                 'email_attempt' => $email,
             ]);
             send_email($email, 'AlertReg', null, null);
             return 'A confirmation email has been sent to your email address.';
         }
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during existent email check for registration.', [
-                        'email_attempt' => $email,
-                    ]);
-        return 'Something went wrong.';
-    } finally {
-        if ($stmtEmail) {
-            mysqli_stmt_close($stmtEmail);
-        }
-    }
 
-    // Verify username uniqueness
-    $stmtUser = null;
-    try {
-        $stmtUser = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmtUser, 's', $username);
-        mysqli_stmt_execute($stmtUser);
-        mysqli_stmt_store_result($stmtUser);
-        if (mysqli_stmt_num_rows($stmtUser) > 0) {
+        // Verify username uniqueness
+        if (db_check_username_exists($username)) {
             security_log('warning', 'Registration attempt with existing username.', [
                 'username_attempt' => $username,
                 'email_used' => $email,
             ]);
             return 'Username already exists.';
         }
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during existent username check for registration.', [
-                        'username_attempt' => $username,
-                        'email_used' => $email,
-                    ]);
-        return 'Something went wrong.';
-    } finally {
-        if ($stmtUser) {
-            mysqli_stmt_close($stmtUser);
+
+        $user_id = db_register_user($username, $email, $hashedPassword);
+        
+        if (!$user_id) {
+            security_log('error', 'Unable to retrieve user id inserted into DB during registration.', [
+                            'user' => $username,
+                            'email' => $email,
+                        ]);
+            return 'Something went wrong.';
         }
-    }
 
-    $stmt = null;
-    try {
-        $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin, is_verified) VALUES (?, ?, ?, 0, 0, 0)');
-        mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $hashedPassword);
-        mysqli_stmt_execute($stmt);
-        $user_id = mysqli_insert_id($conn);
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during insert registered user into DB.', [
-                        'user' => $username,
-                        'email' => $email,
-                    ]);
-        return 'Something went wrong.';
-    } finally {
-        if ($stmt) {
-            mysqli_stmt_close($stmt);
-        }
-    }
-    
-    if (!$user_id) {
-        security_log('error', 'Unable to retrieve user id inserted into DB during registration.', [
-                        'user' => $username,
-                        'email' => $email,
-                    ]);
-        return 'Something went wrong.';
-    }
-
-    security_log('info', 'New unverified user registration completed.', [
-        'user_id' => $user_id,
-        'user' => $username,
-        'email' => $email,
-    ]);
-
-    $token = create_verification_token($user_id);
-    if (!$token) {
-        security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
+        security_log('info', 'New unverified user registration completed.', [
             'user_id' => $user_id,
             'user' => $username,
             'email' => $email,
         ]);
-        return 'Something went wrong.';
-    }
-    if (!send_email($email, 'VerifyReg', $token)) {
-            security_log('error', 'Error during send email for registration verification.', [
+
+        $token = db_create_verification_token($user_id);
+        if (!$token) {
+            security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
+                'user_id' => $user_id,
+                'user' => $username,
+                'email' => $email,
+            ]);
+            return 'Something went wrong.';
+        }
+        if (!send_email($email, 'VerifyReg', $token)) {
+                security_log('error', 'Error during send email for registration verification.', [
+                    'user_id' => $user_id,
+                    'username' => $username,
+                    'email' => $email,
+                ]);
+            return 'Something went wrong.';
+        }
+        security_log('info', 'Confirmation email sent for registration verification.', [
                 'user_id' => $user_id,
                 'username' => $username,
                 'email' => $email,
             ]);
+        return 'A confirmation email has been sent to your email address.';
+    } catch (Exception $e) {
         return 'Something went wrong.';
     }
-    security_log('info', 'Confirmation email sent for registration verification.', [
-            'user_id' => $user_id,
-            'username' => $username,
-            'email' => $email,
-        ]);
-    return 'A confirmation email has been sent to your email address.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -142,7 +97,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
     $rawPasswordConfirm = filter_input(INPUT_POST, 'password_confirm') ?? '';
 
-    $message = register_user($conn, $rawUsername, $rawEmail, $rawPassword, $rawPasswordConfirm);
+    try {
+        $message = register_user($rawUsername, $rawEmail, $rawPassword, $rawPasswordConfirm);
+    } catch (Exception $e) {
+        security_log('error', 'Unhandled error during registration.', [
+            'email_attempt' => $rawEmail,
+            'error' => $e->getMessage(),
+        ]);
+        $message = 'Something went wrong.';
+    }
 }
 
 $pageTitle = 'Register';
@@ -154,7 +117,7 @@ include __DIR__ . '/../partials/head.php';
     <div class="auth-card">
         <h1>Create account</h1>
         <?php if ($message): ?>
-            <p class="error flash"><?php echo $message; ?></p>
+            <p class="error flash"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php endif; ?>
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="registerForm">

@@ -1,72 +1,57 @@
-<?php
+﻿<?php
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
 
-// FIX: Verify registration
-function verify_registration(mysqli $conn, string $token): string {
-    if (!$token) {
+$rawToken = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+
+function process_verification(string $rawToken) : string {
+    $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawToken)) ? trim($rawToken) : '';
+    if ($token === '') {
         return 'Invalid or expired token.';
     }
-    $user_id = null;
-    try {
-        $stmt = null;
-        $stmt = mysqli_prepare($conn,
-            "SELECT user_id FROM verification_token 
-            WHERE token = ? AND expires_at > NOW()"
-        );
-        mysqli_stmt_bind_param($stmt, 's', $token);
-        mysqli_stmt_execute($stmt);
-        $result = mysqli_stmt_get_result($stmt);
 
-        if ($row = mysqli_fetch_assoc($result)) {
-            $user_id = $row['user_id'];
-        } else {
+    try {
+        $userId = db_get_user_id_from_token($token);
+        if (!$userId) {
             security_log('error', 'No verification token found in the DB.', [
-                'user_id' => $user_id,
+                'token_fragment' => substr($token, 0, 5) . '...'
             ]);
             return 'Invalid or expired token.';
         }
-        mysqli_stmt_close($stmt);
-        $stmt = null;
-        $stmt = mysqli_prepare($conn, 'UPDATE users 
-                                       SET is_verified = 1
-                                       WHERE id = ?');
-        mysqli_stmt_bind_param($stmt, 'i', $user_id);
-        mysqli_stmt_execute($stmt);
-        if (mysqli_stmt_affected_rows($stmt) === 0) {
+
+        if (!db_verify_user($userId)) {
             security_log('error', 'Could not update user verified status on DB.', [
-                'user_id' => $user_id,
+                'user_id' => $userId,
             ]);
-            return 'Invalid or expired token.';
+            throw new Exception('Verification failed');
         }
+
         security_log('info', 'New user registration completed and verified.', [
-            'user' => $user_id,
+            'user_id' => $userId,
         ]);
 
-        if (!delete_verification_token($token)) {
+        if (!db_delete_verification_token($token)) {
             security_log('error', 'Failed to delete verification token used to verify registration.', [
-                'user' => $user_id,
+                'user_id' => $userId,
             ]);
         }
+
         return 'Account succeessfully registered.';
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', $e->getMessage(), [
-                        'user_id' => $user_id,
-                    ]);
+    } catch (Exception $e) {
         return 'Invalid or expired token.';
-    } finally {
-        if ($stmt) {
-            mysqli_stmt_close($stmt);
-        }
     }
-    return 'Invalid or expired token.';
 }
 
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-
-    $token = $_GET['token'] ?? null;
-    $message = verify_registration($conn, $token);
+    try {
+        $message = process_verification($rawToken);
+    } catch (Exception $e) {
+        security_log('error', 'Unhandled error during registration verification.', [
+            'error' => $e->getMessage(),
+        ]);
+        $message = 'Invalid or expired token.';
+    }
 }
 
 $pageTitle = 'Verify Registration';
@@ -79,7 +64,7 @@ include __DIR__ . '/../partials/head.php';
     <div class="auth-card">
         <h1>Registration status:</h1>
         <?php if ($message): ?>
-            <p class="error flash"><?php echo $message; ?></p>
+            <p class="error flash"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php endif; ?>
     </div>
 </main>

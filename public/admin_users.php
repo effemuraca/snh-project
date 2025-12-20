@@ -2,40 +2,47 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 require_admin();
-$user = current_user();
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+function load_users(): array
+{
+    try {
+        return db_get_all_users();
+    } catch (Exception $e) {
+        security_log('error', 'Failed to load admin user list.', [
+            'error' => $e->getMessage(),
+        ]);
+        return [];
+    }
+}
+
+function evaluate_request()
+{
+    $user = current_user();
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $userId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
-    if ($userId) {
+    
+    if (!$userId) {
+        security_log('warning', 'Admin action blocked due to invalid user id.', [
+            'admin_id' => $user['id'],
+        ]);
+        redirect_to('admin_users.php');
+        return;
+    }
+
+    try {
         $changes = [];
         if (isset($_POST['toggle_premium'])) {
-            $stmt = null;
-            try {
-                $stmt = mysqli_prepare($conn, 'UPDATE users SET is_premium = 1 - is_premium WHERE id = ?');
-                mysqli_stmt_bind_param($stmt, 'i', $userId);
-                mysqli_stmt_execute($stmt);
+            if (db_toggle_user_premium($userId)) {
                 $changes[] = 'premium';
-            } catch (mysqli_sql_exception $e) {
-                security_log('error', 'Error toggling premium status.', ['user_id' => $userId]);
-            } finally {
-                if ($stmt) {
-                    mysqli_stmt_close($stmt);
-                }
+            } else {
+                throw new Exception('Failed to toggle premium');
             }
         }
         if (isset($_POST['toggle_admin'])) {
-            $stmt = null;
-            try {
-                $stmt = mysqli_prepare($conn, 'UPDATE users SET is_admin = 1 - is_admin WHERE id = ?');
-                mysqli_stmt_bind_param($stmt, 'i', $userId);
-                mysqli_stmt_execute($stmt);
+            if (db_toggle_user_admin($userId)) {
                 $changes[] = 'admin';
-            } catch (mysqli_sql_exception $e) {
-                security_log('error', 'Error toggling admin status.', ['user_id' => $userId]);
-            } finally {
-                if ($stmt) {
-                    mysqli_stmt_close($stmt);
-                }
+            } else {
+                throw new Exception('Failed to toggle admin');
             }
         }
         if ($changes) {
@@ -50,31 +57,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'target_user_id' => $userId,
             ]);
         }
-        refresh_session_user($conn, $user['id']);
-    } else {
-        security_log('warning', 'Admin action blocked due to invalid user id.', [
+        db_refresh_session_user($user['id']);
+    } catch (Exception $e) {
+        security_log('error', 'Admin action failed.', [
             'admin_id' => $user['id'],
+            'error' => $e->getMessage(),
         ]);
     }
     redirect_to('admin_users.php');
 }
 
-$users = [];
-$stmt = null;
-try {
-    $stmt = mysqli_prepare($conn, 'SELECT * FROM users ORDER BY created_at DESC');
-    mysqli_stmt_execute($stmt);
-    $usersResult = mysqli_stmt_get_result($stmt);
-    while ($row = mysqli_fetch_assoc($usersResult)) {
-        $users[] = $row;
-    }
-} catch (mysqli_sql_exception $e) {
-    security_log('error', 'Error fetching users for admin panel.');
-} finally {
-    if ($stmt) {
-        mysqli_stmt_close($stmt);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        evaluate_request();
+    } catch (Exception $e) {
+        security_log('error', 'Unhandled admin action error.', [
+            'error' => $e->getMessage(),
+        ]);
+        redirect_to('admin_users.php');
     }
 }
+
+$users = load_users();
 
 $pageTitle = 'Admin Panel';
 include __DIR__ . '/../partials/head.php';
@@ -97,17 +101,17 @@ include __DIR__ . '/../partials/nav.php';
                 <tbody>
                     <?php foreach ($users as $row): ?>
                         <tr>
-                            <td><?php echo $row['username']; ?></td>
-                            <td><?php echo $row['email']; ?></td>
-                            <td><?php echo $row['is_premium'] ? 'Yes' : 'No'; ?></td>
-                            <td><?php echo $row['is_admin'] ? 'Yes' : 'No'; ?></td>
+                            <td><?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                            <td><?php echo htmlspecialchars($row['email'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
+                            <td><?php echo !empty($row['is_premium']) ? 'Yes' : 'No'; ?></td>
+                            <td><?php echo !empty($row['is_admin']) ? 'Yes' : 'No'; ?></td>
                             <td class="table-actions">
                                 <form method="POST">
-                                    <input type="hidden" name="user_id" value="<?php echo $row['id']; ?>">
+                                    <input type="hidden" name="user_id" value="<?php echo (int)($row['id'] ?? 0); ?>">
                                     <button type="submit" name="toggle_premium">Toggle Premium</button>
                                 </form>
                                 <form method="POST">
-                                    <input type="hidden" name="user_id" value="<?php echo $row['id']; ?>">
+                                    <input type="hidden" name="user_id" value="<?php echo (int)($row['id'] ?? 0); ?>">
                                     <button type="submit" name="toggle_admin">Toggle Admin</button>
                                 </form>
                             </td>

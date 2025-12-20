@@ -6,7 +6,7 @@ $user = current_user();
 $error = '';
 $success = '';
 
-function update_profile(mysqli $conn, array $user, ?string $rawUsername, ?string $rawPassword, ?string $rawConfirmPassword): array {
+function update_profile(array $user, ?string $rawUsername, ?string $rawPassword, ?string $rawConfirmPassword): array {
     $newUsername = trim($rawUsername);
     $newPassword = trim($rawPassword);
     $confirmPassword = trim($rawConfirmPassword);
@@ -21,14 +21,9 @@ function update_profile(mysqli $conn, array $user, ?string $rawUsername, ?string
             return ['success' => false, 'message' => 'Username must be between 3 and 50 characters and contain only letters, numbers, underscores, and hyphens.'];
         }
         
-        // Check if username exists
-        $stmt = null;
         try {
-            $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? AND id != ?');
-            mysqli_stmt_bind_param($stmt, 'si', $newUsername, $user['id']);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_store_result($stmt);
-            if (mysqli_stmt_num_rows($stmt) > 0) {
+            // Check if username exists
+            if (db_check_username_exists_exclude_user($newUsername, $user['id'])) {
                 return ['success' => false, 'message' => 'Username already taken.'];
             }
             $updates[] = 'username = ?';
@@ -37,10 +32,6 @@ function update_profile(mysqli $conn, array $user, ?string $rawUsername, ?string
         } catch (mysqli_sql_exception $e) {
             security_log('error', 'Database error checking username uniqueness.', ['user_id' => $user['id']]);
             return ['success' => false, 'message' => 'Something went wrong.'];
-        } finally {
-            if ($stmt) {
-                mysqli_stmt_close($stmt);
-            }
         }
     }
 
@@ -64,25 +55,13 @@ function update_profile(mysqli $conn, array $user, ?string $rawUsername, ?string
     }
 
     if (!empty($updates)) {
-        $sql = 'UPDATE users SET ' . implode(', ', $updates) . ' WHERE id = ?';
-        $types .= 'i';
-        $params[] = $user['id'];
-
-        $stmt = null;
         try {
-            $stmt = mysqli_prepare($conn, $sql);
-            mysqli_stmt_bind_param($stmt, $types, ...$params);
-            mysqli_stmt_execute($stmt);
-            
+            db_update_profile($user['id'], $updates, $types, $params);
             security_log('info', 'User updated profile.', ['user_id' => $user['id']]);
             return ['success' => true, 'message' => 'Profile updated successfully.'];
         } catch (mysqli_sql_exception $e) {
-            security_log('error', 'Profile update exception.', ['user_id' => $user['id'], 'error' => $e->getMessage()]);
+            // db_update_profile logs the error
             return ['success' => false, 'message' => 'An error occurred while updating profile.'];
-        } finally {
-            if ($stmt) {
-                mysqli_stmt_close($stmt);
-            }
         }
     }
 
@@ -94,12 +73,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
     $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
 
-    $result = update_profile($conn, $user, $rawUsername, $rawPassword, $rawConfirmPassword);
+    $result = update_profile($user, $rawUsername, $rawPassword, $rawConfirmPassword);
     
     if ($result['success']) {
         if (!empty($result['message'])) {
             $success = $result['message'];
-            refresh_session_user($conn, $user['id']);
+            db_refresh_session_user($user['id']);
             $user = current_user(); // Refresh local variable
         }
     } else {

@@ -7,8 +7,6 @@ $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenGet)) ? trim($rawTokenG
 
 function evaluate_request() : string
 {
-    global $conn;
-
     $password = trim(filter_input(INPUT_POST, 'password') ?? '');
     $passwordConfirm = trim(filter_input(INPUT_POST, 'password_confirm') ?? '');
     if ($password === '' || $passwordConfirm === '') {
@@ -26,99 +24,63 @@ function evaluate_request() : string
         return 'Invalid or expired reset token.';
     }
 
-    $stmt = null;
-    $row = null;
     try {
-        $stmt = mysqli_prepare($conn, 'SELECT id, user_id, created_at FROM password_reset_tokens WHERE token = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmt, 's', $token);
-        mysqli_stmt_execute($stmt);
-        $result = mysqli_stmt_get_result($stmt);
-        if ($result && mysqli_num_rows($result) > 0) {
-            $row = mysqli_fetch_assoc($result);
+        $row = db_get_password_reset_token($token);
+
+        if (!$row) {
+            security_log('warning', 'Password reset attempt with invalid token.', [
+                'token_state' => $token ? 'provided' : 'missing',
+            ]);
+            return 'Invalid or expired reset token.';
         }
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error fetching password reset token.', []);
-        return 'An error occurred. Please try again later.';
-    } finally {
-        if ($stmt) {
-            mysqli_stmt_close($stmt);
+
+        if (new DateTime($row['created_at']) < (new DateTime("-5 minutes"))) {
+            security_log('warning', 'Password reset attempt with expired token.', [
+                'token_id' => $row['id'],
+            ]);
+            return 'Invalid or expired reset token.';
         }
-    }
 
-    if (!$row) {
-        security_log('warning', 'Password reset attempt with invalid token.', [
-            'token_state' => $token ? 'provided' : 'missing',
-        ]);
-        return 'Invalid or expired reset token.';
-    }
-
-    if (new DateTime($row['created_at']) < (new DateTime("-5 minutes"))) {
-        security_log('warning', 'Password reset attempt with expired token.', [
-            'token_id' => $row['id'],
-        ]);
-        return 'Invalid or expired reset token.';
-    }
-
-    $delete = null;
-    try {
-        $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
-        mysqli_stmt_bind_param($delete, 'i', $row['id']);
-        mysqli_stmt_execute($delete);
-        if (mysqli_stmt_affected_rows($delete) === 0) {
+        if (!db_delete_password_reset_token($row['id'])) {
             throw new Exception('No rows affected');
         }
-    } catch (Exception $e) {
-        security_log('error', 'Failed to delete password reset token after use.', [
-            'token_id' => $row['id'],
-        ]);
-        return 'An error occurred. Please try again later.';
-    } finally {
-        if ($delete) {
-            mysqli_stmt_close($delete);
-        }
-    }
 
-    // FIX: added hashing of passwords using Argon2id
-    try {
-        $hashedPassword = hash_password_secure($password);
-    } catch (RuntimeException $exception) {
-        security_log('error', 'Password hashing failed during reset.', [
-            'user_id' => $row['user_id'],
-        ]);
-        return 'An error occurred. Please try again later.';
-    }
-    
-    $update = null;
-    try {
-        $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
-        mysqli_stmt_bind_param($update, 'si', $hashedPassword, $row['user_id']);
-        mysqli_stmt_execute($update);
-        if (mysqli_stmt_affected_rows($update) === 0) {
+        // FIX: added hashing of passwords using Argon2id
+        try {
+            $hashedPassword = hash_password_secure($password);
+        } catch (RuntimeException $exception) {
+            security_log('error', 'Password hashing failed during reset.', [
+                'user_id' => $row['user_id'],
+            ]);
+            return 'An error occurred. Please try again later.';
+        }
+        
+        if (!db_update_user_password($row['user_id'], $hashedPassword)) {
             throw new Exception('No rows affected');
         }
-    } catch (Exception $e) {
-        security_log('error', 'Database error updating password.', [
+
+        // FIX: added secure_session_destroy to log out any existing sessions
+        security_log('info', 'Password reset completed.', [
             'user_id' => $row['user_id'],
         ]);
+        secure_session_destroy();
+        redirect_to('login.php');
+        exit;
+    } catch (Exception $e) {
         return 'An error occurred. Please try again later.';
-    } finally {
-        if ($update) {
-            mysqli_stmt_close($update);
-        }
     }
-
-    // FIX: added secure_session_destroy to log out any existing sessions
-    security_log('info', 'Password reset completed.', [
-        'user_id' => $row['user_id'],
-    ]);
-    secure_session_destroy();
-    redirect_to('login.php');
-    exit;
 }
 
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $message = evaluate_request();
+    try {
+        $message = evaluate_request();
+    } catch (Exception $e) {
+        security_log('error', 'Unhandled error during password reset.', [
+            'error' => $e->getMessage(),
+        ]);
+        $message = 'An error occurred. Please try again later.';
+    }
 }
 
 $pageTitle = 'Set New Password';
@@ -132,7 +94,7 @@ include __DIR__ . '/../partials/head.php';
     <div class="auth-card">
         <h1>Choose a new password</h1>
         <?php if ($message): ?>
-            <p class="error flash"><?php echo $message; ?></p>
+            <p class="error flash"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php endif; ?>
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="resetPasswordForm">

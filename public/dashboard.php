@@ -2,43 +2,24 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 $user = current_user();
-// FIX: added sanitization and prepared statements to prevent SQL injection
-$myLyrics = [];
-$myAudios = [];
 
-$lyricsStmt = null;
-try {
-    $lyricsStmt = mysqli_prepare($conn, 'SELECT * FROM lyrics WHERE user_id = ? ORDER BY created_at DESC');
-    mysqli_stmt_bind_param($lyricsStmt, 'i', $user['id']);
-    mysqli_stmt_execute($lyricsStmt);
-    $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
-    while ($row = mysqli_fetch_assoc($lyricsResult)) {
-        $myLyrics[] = $row;
-    }
-} catch (mysqli_sql_exception $e) {
-    security_log('error', 'Error fetching lyrics for dashboard.', ['user_id' => $user['id']]);
-} finally {
-    if ($lyricsStmt) {
-        mysqli_stmt_close($lyricsStmt);
+function get_dashboard_data() {
+    global $user;
+    try {
+        $myLyrics = db_get_user_lyrics($user['id']);
+        $myAudios = db_get_user_audios($user['id']);
+        return [$myLyrics, $myAudios];
+    } catch (Exception $e) {
+        security_log('error', 'Failed to load dashboard data.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
+        return [[], []];
     }
 }
 
-$audioStmt = null;
-try {
-    $audioStmt = mysqli_prepare($conn, 'SELECT * FROM audios WHERE user_id = ? ORDER BY created_at DESC');
-    mysqli_stmt_bind_param($audioStmt, 'i', $user['id']);
-    mysqli_stmt_execute($audioStmt);
-    $audioResult = mysqli_stmt_get_result($audioStmt);
-    while ($row = mysqli_fetch_assoc($audioResult)) {
-        $myAudios[] = $row;
-    }
-} catch (mysqli_sql_exception $e) {
-    security_log('error', 'Error fetching audios for dashboard.', ['user_id' => $user['id']]);
-} finally {
-    if ($audioStmt) {
-        mysqli_stmt_close($audioStmt);
-    }
-}
+list($myLyrics, $myAudios) = get_dashboard_data();
+
 $pageTitle = 'Dashboard';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
@@ -53,11 +34,11 @@ include __DIR__ . '/../partials/nav.php';
             <?php foreach ($myLyrics as $lyric): ?>
                 <li>
                     <div>
-                        <strong><?php echo $lyric['title']; ?></strong>
-                        <span>by <?php echo $lyric['author']; ?></span>
+                        <strong><?php echo htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <span>by <?php echo htmlspecialchars($lyric['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
                         <?php if ($lyric['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
-                    <a href="view_lyric.php?id=<?php echo $lyric['id']; ?>">View</a>
+                    <a href="view_lyric.php?id=<?php echo (int)($lyric['id'] ?? 0); ?>">View</a>
                 </li>
             <?php endforeach; ?>
             <?php if (!$myLyrics): ?>
@@ -74,11 +55,11 @@ include __DIR__ . '/../partials/nav.php';
             <?php foreach ($myAudios as $audio): ?>
                 <li>
                     <div>
-                        <strong><?php echo $audio['title']; ?></strong>
-                        <span>by <?php echo $audio['author']; ?></span>
+                        <strong><?php echo htmlspecialchars($audio['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <span>by <?php echo htmlspecialchars($audio['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
                         <?php if ($audio['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
-                    <a href="download_audio.php?id=<?php echo $audio['id']; ?>">Download</a>
+                    <a href="download_audio.php?id=<?php echo (int)($audio['id'] ?? 0); ?>">Download</a>
                 </li>
             <?php endforeach; ?>
             <?php if (!$myAudios): ?>
