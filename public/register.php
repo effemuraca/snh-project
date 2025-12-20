@@ -24,12 +24,13 @@ function register_user(mysqli $conn, string $rawUsername, string $rawEmail, stri
         security_log('error', 'Password hashing failed during registration.', [
             'username_attempt' => $username,
         ]);
-        return 'Registration failed. Please try again.';
+        return 'Something went wrong.';
     }
 
     // Verify email uniqueness
-    $stmtEmail = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
-    if ($stmtEmail) {
+    $stmtEmail = null;
+    try{
+        $stmtEmail = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
         mysqli_stmt_bind_param($stmtEmail, 's', $email);
         mysqli_stmt_execute($stmtEmail);
         mysqli_stmt_store_result($stmtEmail);
@@ -38,15 +39,23 @@ function register_user(mysqli $conn, string $rawUsername, string $rawEmail, stri
                 'email_attempt' => $email,
             ]);
             send_email($email, 'Alert', null, null);
-            mysqli_stmt_close($stmtEmail);
             return 'A confirmation email has been sent to your email address.';
         }
-        mysqli_stmt_close($stmtEmail);
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Error during existent email check for registration.', [
+                        'email_attempt' => $email,
+                    ]);
+        return 'Something went wrong.';
+    } finally {
+        if ($stmtEmail) {
+            mysqli_stmt_close($stmtEmail);
+        }
     }
 
     // Verify username uniqueness
-    $stmtUser = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
-    if ($stmtUser) {
+    $stmtUser = null;
+    try {
+        $stmtUser = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
         mysqli_stmt_bind_param($stmtUser, 's', $username);
         mysqli_stmt_execute($stmtUser);
         mysqli_stmt_store_result($stmtUser);
@@ -55,67 +64,74 @@ function register_user(mysqli $conn, string $rawUsername, string $rawEmail, stri
                 'username_attempt' => $username,
                 'email_used' => $email,
             ]);
-            mysqli_stmt_close($stmtUser);
             return 'Username already exists.';
         }
-        mysqli_stmt_close($stmtUser);
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Error during existent username check for registration.', [
+                        'username_attempt' => $username,
+                        'email_used' => $email,
+                    ]);
+        return 'Something went wrong.';
+    } finally {
+        if ($stmtUser) {
+            mysqli_stmt_close($stmtUser);
+        }
     }
 
-    $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin, is_verified) VALUES (?, ?, ?, 0, 0, 0)');
-    if (!$stmt) {
-        security_log('info', 'Error during insert registered user into DB.', [
-                'user' => $username,
-                'email' => $email,
-            ]);
+    $stmt = null;
+    try {
+        $stmt = mysqli_prepare($conn, 'INSERT INTO users (username, email, password, is_premium, is_admin, is_verified) VALUES (?, ?, ?, 0, 0, 0)');
+        mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $hashedPassword);
+        mysqli_stmt_execute($stmt);
+        $user_id = mysqli_insert_id($conn);
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Error during insert registered user into DB.', [
+                        'user' => $username,
+                        'email' => $email,
+                    ]);
+        return 'Something went wrong.';
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
+    
+    if (!$user_id) {
+        security_log('error', 'Unable to retrieve user id inserted into DB during registration.', [
+                        'user' => $username,
+                        'email' => $email,
+                    ]);
         return 'Something went wrong.';
     }
-
-    mysqli_stmt_bind_param($stmt, 'sss', $username, $email, $hashedPassword);
-    if (!mysqli_stmt_execute($stmt)) {
-        security_log('info', 'Error executing insert registered user into DB.', [
-            'user' => $username,
-            'email' => $email,
-        ]);
-        mysqli_stmt_close($stmt);
-        return 'Something went wrong.';
-    }
-    $user_id = mysqli_insert_id($conn);
-    mysqli_stmt_close($stmt);
 
     security_log('info', 'New unverified user registration completed.', [
+        'user_id' => $user_id,
         'user' => $username,
         'email' => $email,
     ]);
 
-    if (!$user_id) {
-        return 'Something went wrong.';
-    }
-
-    $token = bin2hex(random_bytes(32));
-    $insert = mysqli_prepare($conn, 'INSERT INTO token_verification (user_id, token) VALUES (?, ?)');
-    if (!$insert) {
-        security_log('error', 'Database error inserting verify registration token.', [
+    $token = create_verification_token($user_id);
+    if (!$token) {
+        security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
             'user_id' => $user_id,
-            'username' => $username,
+            'user' => $username,
             'email' => $email,
         ]);
         return 'Something went wrong.';
     }
-
-    mysqli_stmt_bind_param($insert, 'is', $user_id, $token);
-    mysqli_stmt_execute($insert);
-    if (mysqli_stmt_affected_rows($insert) === 0) {
-        mysqli_stmt_close($insert);
-        security_log('error', 'Failed to insert password reset token.', [
+    if (!send_email($email, 'VerifyReg', $token, 'verify_registration')) {
+            security_log('error', 'Error during send email for registration verification.', [
+                'user_id' => $user_id,
+                'username' => $username,
+                'email' => $email,
+            ]);
+        return 'Something went wrong.';
+    }
+    security_log('info', 'Confirmation email sent for registration verification.', [
             'user_id' => $user_id,
             'username' => $username,
             'email' => $email,
         ]);
-        return 'Something went wrong.';
-    }
-    mysqli_stmt_close($insert);
-
-    send_email($email, 'VerifyReg', $token, 'verify_registration');
     return 'A confirmation email has been sent to your email address.';
 }
 

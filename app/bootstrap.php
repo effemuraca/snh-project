@@ -200,6 +200,7 @@ function send_reset_email($email, $token)
     @mail($email, $subject, $message);
 }
 
+// FIX: send email
 function send_email($email, $type, $token, $page)
 {
     $headers = "From: no-reply@mydomain.com\r\n";
@@ -207,23 +208,63 @@ function send_email($email, $type, $token, $page)
 
     if($type === 'VerifyReg') {
         $subject = 'Confirm your registration'; 
-        $link = rtrim(BASE_URL, '/') . '/' . $page . '.php?token=' . urlencode($token);
+        $link = rtrim(BASE_URL, '/') . '/verify_registration.php?token=' . urlencode($token);
         $message = 'Click the link to confirm your registration ' . $link . "\n\n"
              . 'This link will expire in 5 minutes. If you did not request a registration, please ignore this email.';
+    } elseif ($type === 'ResetPwd'){
+        $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
+        $subject = 'Password reset';
+        $message = 'Click the link to reset your password: ' . $link . "\n\n"
+                . 'This link will expire in 5 minutes. If you did not request a password reset, please ignore this email.';
     } else {
         $subject = 'Security alert';    
         $message = "We detected a login attempt using your email address.\n\n"
                      . "If this was not you, please change your password immediately.";
     }
 
+    return mail($email, $subject, $message, $headers);  
+}
 
-    if (!mail($email, $subject, $message, $headers)) {
-        security_log('error', 'Error during send mail.', [
-                'email_reciepient' => $email,
-            ]);
-        return false;
+// FIX: create verification token
+function create_verification_token ($user_id) {
+    for ($i = 0; $i < 3; $i++) {
+        $token = bin2hex(random_bytes(32));
+        $stmt = null;
+        try {
+            $stmt = $conn->prepare('INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
+            $stmt->bind_param('is', $user_id, $token);
+            $stmt->execute();
+            return $token;
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() !== 1062) {
+                return false;
+            }
+        } finally {
+            if ($stmt) {
+                $stmt->close();
+            }
+        }
     }
-    return true;
+    return false;
+}
+
+// FIX: delete verification token
+function delete_verification_token ($token) {
+    $stmt = null;
+    try {
+        $stmt = $conn->prepare('DELETE FROM verification_token
+                                WHERE token = ?');
+        $stmt->bind_param('s', $token);
+        $stmt->execute();
+        return true;
+    } catch (mysqli_sql_exception $e) {
+        return false;
+    } finally {
+        if ($stmt) {
+            $stmt->close();
+        }
+    }
+    return false;
 }
 
 // FIX: Created secure password hashing and verification functions

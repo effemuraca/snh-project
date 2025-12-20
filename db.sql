@@ -68,13 +68,19 @@ STARTS CURRENT_TIMESTAMP
 DO
     DELETE FROM failed_login WHERE occurred_at < NOW() - INTERVAL 1 HOUR;
 
-CREATE TABLE IF NOT EXISTS token_verification (
+CREATE TABLE IF NOT EXISTS verification_token (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
-    token VARCHAR(255) NOT NULL,
+    token VARCHAR(255) NOT NULL UNIQUE,
     expires_at DATETIME NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE EVENT IF NOT EXISTS delete_expired_tokens
+ON SCHEDULE EVERY 1 HOUR
+DO
+    DELETE FROM token_verification
+    WHERE expires_at < NOW() - INTERVAL 1 HOUR;
 
 DELIMITER $$
 

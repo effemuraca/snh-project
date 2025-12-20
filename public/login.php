@@ -19,22 +19,27 @@ function authenticate(mysqli $conn, string $rawEmail, string $rawPassword): arra
         return 'All fields are required.';
     }
 
-    $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? LIMIT 1');
-    if (!$stmt) {
+    $stmt = null;
+    try {
+        $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? LIMIT 1');
+        mysqli_stmt_bind_param($stmt, 's', $email);
+        mysqli_stmt_execute($stmt);
+        $result = mysqli_stmt_get_result($stmt);
+        if ($result && mysqli_num_rows($result) === 1) {
+            return 'Invalid credentials or too many failed attempts.';
+        }
+        $user = mysqli_fetch_assoc($result);
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'User not found during login.', [
+                        'user' => $username,
+                        'email' => $email,
+                    ]);
         return 'Invalid credentials or too many failed attempts.';
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
     }
-
-    mysqli_stmt_bind_param($stmt, 's', $email);
-    mysqli_stmt_execute($stmt);
-
-    $result = mysqli_stmt_get_result($stmt);
-    if (!$result || mysqli_num_rows($result) !== 1) {
-        mysqli_stmt_close($stmt);
-        return 'Invalid credentials or too many failed attempts.';
-    }
-
-    $user = mysqli_fetch_assoc($result);
-    mysqli_stmt_close($stmt);
     // FIX: check locked account and failed login logic
     if (!empty($user['locked_until']) && strtotime($user['locked_until']) > time()) {
         return 'Invalid credentials or too many failed attempts.';
@@ -45,14 +50,12 @@ function authenticate(mysqli $conn, string $rawEmail, string $rawPassword): arra
             empty($user['password']) ||
             !verify_password_secure($password, $user['password'])
         ) {
+            $stmt = null;
             $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts 
                                            FROM failed_login 
                                            WHERE user_id = ? AND 
                                                  occurred_at > DATE_SUB(NOW(), INTERVAL ".FAILED_ATTEMPTS_WINDOW." MINUTE)"
                                    );
-            if ($stmt === false) {
-                return 'Invalid credentials or too many failed attempts.';
-            }
             mysqli_stmt_bind_param($stmt, 'i', $user['id']);
             mysqli_stmt_execute($stmt);
             mysqli_stmt_bind_result($stmt, $failed_attempts);
@@ -60,38 +63,33 @@ function authenticate(mysqli $conn, string $rawEmail, string $rawPassword): arra
 
             if ($failed_attempts + 1 >= MAX_FAILED_ATTEMPTS_LOGIN) {
                 mysqli_stmt_close($stmt);
+                $stmt = null;
                 $stmt = mysqli_prepare($conn, "UPDATE users 
                                                SET locked_until = ? 
                                                WHERE id = ?"
                                       );
-                if ($stmt === false) {
-                    return 'Invalid credentials or too many failed attempts.';
-                }
                 $user['locked_until'] = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
                 mysqli_stmt_bind_param($stmt, 'si', $user['locked_until'], $user['id']);
-                if (!mysqli_stmt_execute($stmt)) {
-                    mysqli_stmt_close($stmt); 
-                    return 'Invalid credentials or too many failed attempts.';
+                mysqli_stmt_execute($stmt);
+                if (mysqli_stmt_affected_rows($stmt) === 0) {
+                    security_log('error', 'Could not update user lock status during failed login.', [
+                        'user_id' => $user_id,
+                    ]);
+                    return 'Invalid Credentials or too many failed attempts.';
                 }
             }
             mysqli_stmt_close($stmt);
-
+            $stmt = null;
             $stmt = mysqli_prepare($conn, 'INSERT INTO failed_login (user_id)
                                            VALUES (?)');
-            if ($stmt === false) {
-                return 'Invalid Credentials or too many failed attempts.';
-            }
             mysqli_stmt_bind_param($stmt, 'i', $user['id']);
             mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
             return 'Invalid Credentials or too many failed attempts.';
         }
-    } catch (RuntimeException) {
-        // catch inutile
+    } catch (mysqli_sql_exception $e) {
         security_log('error', 'Password verification failed.', ['user' => $email]);
-        return 'Login Failed.';
+        return 'Invalid credentials or too many failed attempts.';
     }
-
     // return $user['id'];
     return $user;
 }
