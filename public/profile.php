@@ -1,0 +1,163 @@
+<?php
+require __DIR__ . '/../app/bootstrap.php';
+require_login();
+
+$user = current_user();
+$error = '';
+$success = '';
+
+function update_profile(mysqli $conn, array $user, ?string $rawUsername, ?string $rawPassword, ?string $rawConfirmPassword): array {
+    $newUsername = trim($rawUsername);
+    $newPassword = trim($rawPassword);
+    $confirmPassword = trim($rawConfirmPassword);
+
+    $updates = [];
+    $types = '';
+    $params = [];
+
+    // Validate Username
+    if ($newUsername && $newUsername !== $user['username']) {
+        if (!preg_match('/^[A-Za-z0-9_\-]{3,50}$/', $newUsername)) {
+            return ['success' => false, 'message' => 'Username must be between 3 and 50 characters and contain only letters, numbers, underscores, and hyphens.'];
+        }
+        
+        // Check if username exists
+        $stmt = null;
+        try {
+            $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? AND id != ?');
+            mysqli_stmt_bind_param($stmt, 'si', $newUsername, $user['id']);
+            mysqli_stmt_execute($stmt);
+            mysqli_stmt_store_result($stmt);
+            if (mysqli_stmt_num_rows($stmt) > 0) {
+                return ['success' => false, 'message' => 'Username already taken.'];
+            }
+            $updates[] = 'username = ?';
+            $types .= 's';
+            $params[] = $newUsername;
+        } catch (mysqli_sql_exception $e) {
+            security_log('error', 'Database error checking username uniqueness.', ['user_id' => $user['id']]);
+            return ['success' => false, 'message' => 'Something went wrong.'];
+        } finally {
+            if ($stmt) {
+                mysqli_stmt_close($stmt);
+            }
+        }
+    }
+
+    // Validate Password
+    if (!empty($newPassword)) {
+        if (strlen($newPassword) < 8) {
+            return ['success' => false, 'message' => 'Password must be at least 8 characters long.'];
+        } elseif ($newPassword !== $confirmPassword) {
+            return ['success' => false, 'message' => 'Passwords do not match.'];
+        } else {
+            try {
+                $hashedPassword = hash_password_secure($newPassword);
+                $updates[] = 'password = ?';
+                $types .= 's';
+                $params[] = $hashedPassword;
+            } catch (RuntimeException $e) {
+                security_log('error', 'Password hashing failed.', ['user_id' => $user['id']]);
+                return ['success' => false, 'message' => 'Error processing password.'];
+            }
+        }
+    }
+
+    if (!empty($updates)) {
+        $sql = 'UPDATE users SET ' . implode(', ', $updates) . ' WHERE id = ?';
+        $types .= 'i';
+        $params[] = $user['id'];
+
+        $stmt = null;
+        try {
+            $stmt = mysqli_prepare($conn, $sql);
+            mysqli_stmt_bind_param($stmt, $types, ...$params);
+            mysqli_stmt_execute($stmt);
+            
+            security_log('info', 'User updated profile.', ['user_id' => $user['id']]);
+            return ['success' => true, 'message' => 'Profile updated successfully.'];
+        } catch (mysqli_sql_exception $e) {
+            security_log('error', 'Profile update exception.', ['user_id' => $user['id'], 'error' => $e->getMessage()]);
+            return ['success' => false, 'message' => 'An error occurred while updating profile.'];
+        } finally {
+            if ($stmt) {
+                mysqli_stmt_close($stmt);
+            }
+        }
+    }
+
+    return ['success' => true, 'message' => '']; // No changes
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
+    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
+    $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
+
+    $result = update_profile($conn, $user, $rawUsername, $rawPassword, $rawConfirmPassword);
+    
+    if ($result['success']) {
+        if (!empty($result['message'])) {
+            $success = $result['message'];
+            refresh_session_user($conn, $user['id']);
+            $user = current_user(); // Refresh local variable
+        }
+    } else {
+        $error = $result['message'];
+    }
+}
+
+$pageTitle = 'My Profile';
+include __DIR__ . '/../partials/head.php';
+include __DIR__ . '/../partials/nav.php';
+?>
+
+<main class="layout narrow">
+    <section class="panel">
+        <div class="panel-head">
+            <h2>My Profile</h2>
+        </div>
+        
+        <?php if ($error): ?>
+            <div class="alert error" style="color: var(--danger); margin-bottom: 1rem;"><?php echo htmlspecialchars($error); ?></div>
+        <?php endif; ?>
+        <?php if ($success): ?>
+            <div class="alert success" style="color: var(--accent); margin-bottom: 1rem;"><?php echo htmlspecialchars($success); ?></div>
+        <?php endif; ?>
+
+        <form action="profile.php" method="POST">
+            <div style="margin-bottom: 1rem;">
+                <label for="email" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Email (Read-only)</label>
+                <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled 
+                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); border-radius: 8px;">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="username" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Username</label>
+                <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required
+                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+            </div>
+
+            <div style="margin-bottom: 1rem;">
+                <label for="password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">New Password (leave blank to keep current)</label>
+                <input type="password" name="password" id="password" autocomplete="new-password"
+                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+            </div>
+
+            <div style="margin-bottom: 1.5rem;">
+                <label for="confirm_password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Confirm New Password</label>
+                <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password"
+                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="button" 
+                        style="background: var(--accent); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+                    Update Profile
+                </button>
+            </div>
+        </form>
+    </section>
+</main>
+
+<?php include __DIR__ . '/../partials/footer.php'; ?>
