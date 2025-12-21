@@ -111,8 +111,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($result['success']) {
         if (!empty($result['message'])) {
             $success = $result['message'];
-            db_refresh_session_user($user['id']);
-            $user = current_user();
         }
     } else {
         $error = $result['message'];

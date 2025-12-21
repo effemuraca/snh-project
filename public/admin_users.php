@@ -59,7 +59,6 @@ function evaluate_request()
                 'target_user_id' => $userId,
             ]);
         }
-        db_refresh_session_user($user['id']);
     } catch (Exception $e) {
         security_log('error', 'Admin action failed.', [
             'admin_id' => $user['id'],

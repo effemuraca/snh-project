@@ -178,7 +178,7 @@ function require_admin()
 
 function require_activity()
 {
-    if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - 900) {
+    if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - SESSION_TIMEOUT) {
         security_log('info', 'Session expired due to inactivity.', [
             'user' => $_SESSION['user']['email'] ?? 'guest',
         ]);
