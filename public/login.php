@@ -1,11 +1,13 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require_no_login();
 
 define('MAX_FAILED_ATTEMPTS_LOGIN', 3);
 define('FAILED_ATTEMPTS_WINDOW', 10);
 define('LOCK_ACCOUNT_DURATION', 30*60);
 
-function authenticate(string $rawEmail, string $rawPassword): array|string {
+function authenticate(string $rawEmail, string $rawPassword): array|string
+{
 
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
@@ -79,8 +81,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Login';
 $bodyClass = 'auth-body';
 $hideNav = true;
+
 include __DIR__ . '/../partials/head.php';
 ?>
+
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Welcome back</h1>
@@ -100,4 +104,5 @@ include __DIR__ . '/../partials/head.php';
         </div>
     </div>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

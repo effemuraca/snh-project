@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require_no_login();
 
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
 $rawTokenGet = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';

@@ -168,10 +168,23 @@ function require_login()
 function require_admin()
 {
     $user = current_user();
-    if (!$user || $user['is_admin'] != 1) {
+    if (!$user || $user['is_admin'] !== 1) {
         security_log('warning', 'Access control blocked non-admin request.', [
             'user' => $user['username'] ?? 'guest',
         ]);
+        redirect_to('dashboard.php');
+    }
+}
+
+function require_login_and_admin()
+{
+    require_login();
+    require_admin();
+}
+
+function require_no_login()
+{
+    if (is_logged_in()) {
         redirect_to('dashboard.php');
     }
 }

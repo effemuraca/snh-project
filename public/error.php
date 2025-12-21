@@ -7,6 +7,7 @@ $hideNav = true;
 
 include __DIR__ . '/../partials/head.php';
 ?>
+
 <main class="auth-shell">
     <div class="auth-card">
         <h1>An error occurred</h1>
@@ -17,4 +18,5 @@ include __DIR__ . '/../partials/head.php';
         </div>
     </div>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

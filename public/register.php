@@ -1,5 +1,7 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require_no_login();
+
 $message = '';
 
 // FIX: added function to handle user registration with security improvements
@@ -111,8 +113,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Register';
 $bodyClass = 'auth-body';
 $hideNav = true;
+
 include __DIR__ . '/../partials/head.php';
 ?>
+
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Create account</h1>
@@ -143,6 +147,7 @@ include __DIR__ . '/../partials/head.php';
         </div>
     </div>
 </main>
+
 <script>
 (function () {
     var form = document.getElementById('registerForm');
@@ -163,4 +168,5 @@ include __DIR__ . '/../partials/head.php';
     form.addEventListener('submit', validateMatch);
 })();
 </script>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

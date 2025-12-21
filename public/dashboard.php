@@ -24,6 +24,7 @@ $pageTitle = 'Dashboard';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
+
 <main class="layout">
     <section class="panel">
         <div class="panel-head">
@@ -68,4 +69,5 @@ include __DIR__ . '/../partials/nav.php';
         </ul>
     </section>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>
