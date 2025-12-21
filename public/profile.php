@@ -2,10 +2,6 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 
-define('MAX_FAILED_ATTEMPTS_PWD_CHANGE', 3);
-define('FAILED_ATTEMPTS_WINDOW', 10);
-define('LOCK_ACCOUNT_DURATION', 30*60);
-
 $user = current_user();
 $error = '';
 $success = '';

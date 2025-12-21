@@ -1,10 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 
-define('MAX_FAILED_ATTEMPTS_LOGIN', 3);
-define('FAILED_ATTEMPTS_WINDOW', 10);
-define('LOCK_ACCOUNT_DURATION', 30*60);
-
 $allowedFields = [
     'id',
     'username',

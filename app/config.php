@@ -39,4 +39,9 @@ define('BASE_URL', rtrim($baseUrl, '/'));
 define('APP_ROOT', realpath(__DIR__ . '/..'));
 define('UPLOAD_DIR', APP_ROOT . '/uploads/audio/');
 define('UPLOAD_RELATIVE_PATH', 'uploads/audio/');
+
+define('MAX_FAILED_ATTEMPTS_LOGIN', 3);
+define('MAX_FAILED_ATTEMPTS_PWD_CHANGE', 3);
+define('FAILED_ATTEMPTS_WINDOW', 10);
+define('LOCK_ACCOUNT_DURATION', 30*60);
 ?>
