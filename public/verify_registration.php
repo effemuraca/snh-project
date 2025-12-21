@@ -60,6 +60,7 @@ $hideNav = true;
 
 include __DIR__ . '/../partials/head.php';
 ?>
+
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Registration status:</h1>
@@ -68,4 +69,5 @@ include __DIR__ . '/../partials/head.php';
         <?php endif; ?>
     </div>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

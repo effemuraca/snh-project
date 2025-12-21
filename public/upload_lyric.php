@@ -1,6 +1,8 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
+require_activity();
+update_last_activity();
 $user = current_user();
 
 function evaluate_request() : string
@@ -58,9 +60,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Upload Lyrics';
+
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
+
 <main class="layout narrow">
     <section class="panel">
         <h1>Upload Lyrics</h1>
@@ -81,4 +85,5 @@ include __DIR__ . '/../partials/nav.php';
         </form>
     </section>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

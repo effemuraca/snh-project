@@ -338,7 +338,7 @@ function db_get_verified_user_by_email(string $email) : array
 function db_count_failed_logins(int $userId, int $window) : int
 {
     global $conn;
-    $failed_attempts = 0;
+    $failed_attempts = -1;
     $stmt = null;
     try {
         $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts FROM failed_login WHERE user_id = ? AND occurred_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
@@ -360,22 +360,23 @@ function db_count_failed_logins(int $userId, int $window) : int
     return $failed_attempts;
 }
 
-function db_count_failed_pwd_change($userId, $window) : int
+function db_count_failed_pwd_change(int $userId, int $window) : int
 {
     global $conn;
-    $failed_attempts = 0;
+    $failed_attempts = -1;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts 
-                                       FROM failed_password_change
-                                       WHERE user_id = ? AND 
-                                             occurred_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
+        $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts FROM failed_password_change WHERE user_id = ? AND occurred_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
         mysqli_stmt_bind_param($stmt, 'ii', $userId, $window);
         mysqli_stmt_execute($stmt);
         mysqli_stmt_bind_result($stmt, $failed_attempts);
         mysqli_stmt_fetch($stmt);
     } catch (mysqli_sql_exception $e) {
-        // Handle exception
+        security_log('error', 'Database error counting failed password change attempts.', [
+            'user_id' => $userId,
+            'window' => $window,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -408,7 +409,7 @@ function db_lock_user(int $userId, string $lockUntil) : bool
     return false;
 }
 
-function db_lock_user_pwd($userId, $lockUntil) : bool
+function db_lock_user_pwd(int $userId, string $lockUntil) : bool
 {
     global $conn;
     $stmt = null;
@@ -418,12 +419,18 @@ function db_lock_user_pwd($userId, $lockUntil) : bool
         mysqli_stmt_execute($stmt);
         return mysqli_stmt_affected_rows($stmt) > 0;
     } catch (mysqli_sql_exception $e) {
-        return false;
+        security_log('error', 'Database error locking user password change.', [
+            'user_id' => $userId,
+            'lock_until' => $lockUntil,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
 function db_record_failed_login(int $userId) : bool

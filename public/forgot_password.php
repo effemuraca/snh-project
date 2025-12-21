@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require_no_login();
 
 // FIX
 function evaluate_request() : string

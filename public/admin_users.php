@@ -2,6 +2,8 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 require_admin();
+require_activity();
+update_last_activity();
 
 function load_users(): array
 {
@@ -84,6 +86,7 @@ $pageTitle = 'Admin Panel';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
+
 <main class="layout">
     <section class="panel">
         <h1>Manage Users</h1>
@@ -122,4 +125,5 @@ include __DIR__ . '/../partials/nav.php';
         </div>
     </section>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

@@ -1,5 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
+require_no_login();
 
 $allowedFields = [
     'id',
@@ -69,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // FIX: added session_regenerate_id to prevent session fixation attacks
             session_regenerate_id(true);
             $_SESSION['user'] = $result;
+            update_last_activity();
             security_log('info', 'User logged in.', ['user' => $result['email']]);
             redirect_to('dashboard.php');
         }
@@ -83,8 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Login';
 $bodyClass = 'auth-body';
 $hideNav = true;
+
 include __DIR__ . '/../partials/head.php';
 ?>
+
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Welcome back</h1>
@@ -104,4 +108,5 @@ include __DIR__ . '/../partials/head.php';
         </div>
     </div>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>

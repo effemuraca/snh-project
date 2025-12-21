@@ -168,10 +168,33 @@ function require_login()
 function require_admin()
 {
     $user = current_user();
-    if (!$user || $user['is_admin'] != 1) {
+    if (!$user || $user['is_admin'] !== 1) {
         security_log('warning', 'Access control blocked non-admin request.', [
             'user' => $user['username'] ?? 'guest',
         ]);
+        redirect_to('dashboard.php');
+    }
+}
+
+function require_activity()
+{
+    if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - 900) {
+        security_log('info', 'Session expired due to inactivity.', [
+            'user' => $_SESSION['user']['email'] ?? 'guest',
+        ]);
+        secure_session_destroy();
+        redirect_to('login.php');
+    }
+}
+
+function update_last_activity()
+{
+    $_SESSION['last_activity'] = time();
+}
+
+function require_no_login()
+{
+    if (is_logged_in()) {
         redirect_to('dashboard.php');
     }
 }

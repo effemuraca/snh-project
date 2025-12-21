@@ -1,7 +1,10 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
+require_activity();
+update_last_activity();
 $user = current_user();
+
 function get_lyric_data() {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
@@ -37,9 +40,11 @@ $safeAuthor = htmlspecialchars($lyric['author'] ?? '', ENT_QUOTES, 'UTF-8');
 $safeUsername = htmlspecialchars($lyric['username'] ?? '', ENT_QUOTES, 'UTF-8');
 $safeContent = nl2br(htmlspecialchars($lyric['content'] ?? '', ENT_QUOTES, 'UTF-8'));
 $pageTitle = $safeTitle;
+
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
+
 <main class="layout narrow">
     <section class="panel">
         <h1><?php echo $safeTitle; ?></h1>
@@ -48,4 +53,5 @@ include __DIR__ . '/../partials/nav.php';
         <pre class="lyrics-block"><?php echo $safeContent; ?></pre>
     </section>
 </main>
+
 <?php include __DIR__ . '/../partials/footer.php'; ?>
