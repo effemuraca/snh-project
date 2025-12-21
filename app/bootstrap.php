@@ -178,15 +178,6 @@ function require_admin()
 
 require_once __DIR__ . '/db_functions.php';
 
-function send_reset_email($email, $token)
-{
-    $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
-    $subject = 'Password reset';
-    $message = 'Click the link to reset your password: ' . $link . "\n\n"
-             . 'This link will expire in 5 minutes. If you did not request a password reset, please ignore this email.';
-    @mail($email, $subject, $message);
-}
-
 // FIX: send email
 function send_email($email, $type, $token)
 {

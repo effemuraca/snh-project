@@ -1,5 +1,6 @@
 <?php
 
+// ????????????????????????????????????????????????????????????????????????????????????????????
 function db_refresh_session_user($userId)
 {
     global $conn;
@@ -15,8 +16,9 @@ function db_refresh_session_user($userId)
     }
     mysqli_stmt_close($stmt);
 }
+// ????????????????????????????????????????????????????????????????????????????????????????????
 
-function db_create_verification_token($user_id)
+function db_create_verification_token(int $user_id) : ?string
 {
     global $conn;
     for ($i = 0; $i < 3; $i++) {
@@ -26,10 +28,16 @@ function db_create_verification_token($user_id)
             $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
             mysqli_stmt_bind_param($stmt, 'is', $user_id, $token);
             mysqli_stmt_execute($stmt);
+            if (mysqli_stmt_affected_rows($stmt) === 0) {
+                return null;
+            }
             return $token;
         } catch (mysqli_sql_exception $e) {
             if ($e->getCode() !== 1062) {
-                return false;
+                security_log('error', 'Database error creating verification token.', [
+                    'user_id' => $user_id,
+                ]);
+                throw new Exception('Database error');
             }
         } finally {
             if ($stmt) {
@@ -37,10 +45,11 @@ function db_create_verification_token($user_id)
             }
         }
     }
-    return false;
+    // Should not reach here
+    return null;
 }
 
-function db_delete_verification_token($token)
+function db_delete_verification_token(string $token) : bool
 {
     global $conn;
     $stmt = null;
@@ -48,22 +57,26 @@ function db_delete_verification_token($token)
         $stmt = mysqli_prepare($conn, 'DELETE FROM verification_token WHERE token = ?');
         mysqli_stmt_bind_param($stmt, 's', $token);
         mysqli_stmt_execute($stmt);
-        return true;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        return false;
+        security_log('error', 'Database error deleting verification token.', [
+            'token' => $token,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
     return false;
 }
 
-function db_get_user_by_email($email)
+function db_get_user_by_email(string $email) : array
 {
     global $conn;
     $stmt = null;
-    $user = null;
+    $user = [];
     try {
         $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? LIMIT 1');
         mysqli_stmt_bind_param($stmt, 's', $email);
@@ -85,7 +98,7 @@ function db_get_user_by_email($email)
     return $user;
 }
 
-function db_toggle_user_premium($userId)
+function db_toggle_user_premium(int $userId) : bool
 {
     global $conn;
     $stmt = null;
@@ -93,18 +106,22 @@ function db_toggle_user_premium($userId)
         $stmt = mysqli_prepare($conn, 'UPDATE users SET is_premium = 1 - is_premium WHERE id = ?');
         mysqli_stmt_bind_param($stmt, 'i', $userId);
         mysqli_stmt_execute($stmt);
-        return true;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error toggling premium status.', ['user_id' => $userId]);
-        return false;
+        security_log('error', 'Database error fetching user by email.', [
+            'email' => $email,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_toggle_user_admin($userId)
+function db_toggle_user_admin(int $userId) : bool
 {
     global $conn;
     $stmt = null;
@@ -112,18 +129,22 @@ function db_toggle_user_admin($userId)
         $stmt = mysqli_prepare($conn, 'UPDATE users SET is_admin = 1 - is_admin WHERE id = ?');
         mysqli_stmt_bind_param($stmt, 'i', $userId);
         mysqli_stmt_execute($stmt);
-        return true;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error toggling admin status.', ['user_id' => $userId]);
-        return false;
+        security_log('error', 'Database error toggling user admin status.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_get_all_users()
+function db_get_all_users() : array
 {
     global $conn;
     $users = [];
@@ -136,7 +157,8 @@ function db_get_all_users()
             $users[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching users for admin panel.');
+        security_log('error', 'Database error fetching all users.');
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -145,7 +167,7 @@ function db_get_all_users()
     return $users;
 }
 
-function db_get_lyrics($userId, $isPremium)
+function db_get_lyrics(int $userId, bool $isPremium) : array
 {
     global $conn;
     $lyrics = [];
@@ -164,7 +186,11 @@ function db_get_lyrics($userId, $isPremium)
             $lyrics[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching lyrics for catalog.');
+        security_log('error', 'Database error fetching lyrics for user.', [
+            'user_id' => $userId,
+            'is_premium' => $isPremium
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($lyricsStmt) {
             mysqli_stmt_close($lyricsStmt);
@@ -173,7 +199,7 @@ function db_get_lyrics($userId, $isPremium)
     return $lyrics;
 }
 
-function db_get_audios($userId, $isPremium)
+function db_get_audios(int $userId, bool $isPremium) : array
 {
     global $conn;
     $audios = [];
@@ -192,7 +218,11 @@ function db_get_audios($userId, $isPremium)
             $audios[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching audios for catalog.');
+        security_log('error', 'Database error fetching audios for user.', [
+            'user_id' => $userId,
+            'is_premium' => $isPremium
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($audiosStmt) {
             mysqli_stmt_close($audiosStmt);
@@ -201,7 +231,7 @@ function db_get_audios($userId, $isPremium)
     return $audios;
 }
 
-function db_get_user_lyrics($userId)
+function db_get_user_lyrics(int $userId) : array
 {
     global $conn;
     $myLyrics = [];
@@ -215,7 +245,10 @@ function db_get_user_lyrics($userId)
             $myLyrics[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching lyrics for dashboard.', ['user_id' => $userId]);
+        security_log('error', 'Database error fetching user lyrics.', [
+            'user_id' => $userId
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($lyricsStmt) {
             mysqli_stmt_close($lyricsStmt);
@@ -224,7 +257,7 @@ function db_get_user_lyrics($userId)
     return $myLyrics;
 }
 
-function db_get_user_audios($userId)
+function db_get_user_audios(int $userId) : array
 {
     global $conn;
     $myAudios = [];
@@ -238,7 +271,10 @@ function db_get_user_audios($userId)
             $myAudios[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching audios for dashboard.', ['user_id' => $userId]);
+        security_log('error', 'Database error fetching user audios.', [
+            'user_id' => $userId
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($audioStmt) {
             mysqli_stmt_close($audioStmt);
@@ -247,11 +283,11 @@ function db_get_user_audios($userId)
     return $myAudios;
 }
 
-function db_get_audio_with_user($audioId)
+function db_get_audio_with_user(int $audioId) : array
 {
     global $conn;
     $stmt = null;
-    $audio = null;
+    $audio = [];
     try {
         $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE audios.id = ? LIMIT 1');
         mysqli_stmt_bind_param($stmt, 'i', $audioId);
@@ -261,7 +297,10 @@ function db_get_audio_with_user($audioId)
             $audio = mysqli_fetch_assoc($result);
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching audio for download.', ['audio_id' => $audioId]);
+        security_log('error', 'Database error fetching audio with user.', [
+            'audio_id' => $audioId
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -270,11 +309,11 @@ function db_get_audio_with_user($audioId)
     return $audio;
 }
 
-function db_get_verified_user_by_email($email)
+function db_get_verified_user_by_email(string $email) : array
 {
     global $conn;
     $stmt = null;
-    $user = null;
+    $user = [];
     try {
         $stmt = mysqli_prepare($conn, 'SELECT * FROM users WHERE email = ? AND is_verified = 1 LIMIT 1');
         mysqli_stmt_bind_param($stmt, 's', $email);
@@ -284,9 +323,10 @@ function db_get_verified_user_by_email($email)
             $user = mysqli_fetch_assoc($result);
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'User not found during login.', [
+        security_log('error', 'Database error fetching verified user by email.', [
             'email' => $email,
         ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -295,22 +335,23 @@ function db_get_verified_user_by_email($email)
     return $user;
 }
 
-function db_count_failed_logins($userId, $window)
+function db_count_failed_logins(int $userId, int $window) : int
 {
     global $conn;
     $failed_attempts = 0;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts 
-                                       FROM failed_login 
-                                       WHERE user_id = ? AND 
-                                             occurred_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
+        $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts FROM failed_login WHERE user_id = ? AND occurred_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
         mysqli_stmt_bind_param($stmt, 'ii', $userId, $window);
         mysqli_stmt_execute($stmt);
         mysqli_stmt_bind_result($stmt, $failed_attempts);
         mysqli_stmt_fetch($stmt);
     } catch (mysqli_sql_exception $e) {
-        // Handle exception
+        security_log('error', 'Database error counting failed login attempts.', [
+            'user_id' => $userId,
+            'window' => $window,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -319,7 +360,7 @@ function db_count_failed_logins($userId, $window)
     return $failed_attempts;
 }
 
-function db_lock_user($userId, $lockUntil)
+function db_lock_user(int $userId, string $lockUntil) : bool
 {
     global $conn;
     $stmt = null;
@@ -327,17 +368,23 @@ function db_lock_user($userId, $lockUntil)
         $stmt = mysqli_prepare($conn, "UPDATE users SET locked_until = ? WHERE id = ?");
         mysqli_stmt_bind_param($stmt, 'si', $lockUntil, $userId);
         mysqli_stmt_execute($stmt);
-        return mysqli_stmt_affected_rows($stmt) > 0;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        return false;
+        security_log('error', 'Database error locking user account.', [
+            'user_id' => $userId,
+            'lock_until' => $lockUntil,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_record_failed_login($userId)
+function db_record_failed_login(int $userId) : bool
 {
     global $conn;
     $stmt = null;
@@ -345,16 +392,22 @@ function db_record_failed_login($userId)
         $stmt = mysqli_prepare($conn, 'INSERT INTO failed_login (user_id) VALUES (?)');
         mysqli_stmt_bind_param($stmt, 'i', $userId);
         mysqli_stmt_execute($stmt);
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        // Handle exception
+        security_log('error', 'Database error recording failed login attempt.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_check_email_exists($email)
+function db_check_email_exists(string $email) : bool
 {
     global $conn;
     $stmtEmail = null;
@@ -363,20 +416,22 @@ function db_check_email_exists($email)
         mysqli_stmt_bind_param($stmtEmail, 's', $email);
         mysqli_stmt_execute($stmtEmail);
         mysqli_stmt_store_result($stmtEmail);
-        return mysqli_stmt_num_rows($stmtEmail) > 0;
+        return (mysqli_stmt_num_rows($stmtEmail) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during existent email check for registration.', [
+        security_log('error', 'Database error during email existence check.', [
             'email_attempt' => $email,
         ]);
-        throw $e;
+        throw new Exception('Database error');
     } finally {
         if ($stmtEmail) {
             mysqli_stmt_close($stmtEmail);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_check_username_exists($username)
+function db_check_username_exists(string $username) : bool
 {
     global $conn;
     $stmtUser = null;
@@ -385,20 +440,22 @@ function db_check_username_exists($username)
         mysqli_stmt_bind_param($stmtUser, 's', $username);
         mysqli_stmt_execute($stmtUser);
         mysqli_stmt_store_result($stmtUser);
-        return mysqli_stmt_num_rows($stmtUser) > 0;
+        return (mysqli_stmt_num_rows($stmtUser) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during existent username check for registration.', [
+        security_log('error', 'Database error during username existence check.', [
             'username_attempt' => $username,
         ]);
-        throw $e;
+        throw new Exception('Database error');
     } finally {
         if ($stmtUser) {
             mysqli_stmt_close($stmtUser);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_register_user($username, $email, $hashedPassword)
+function db_register_user(string $username, string $email, string $hashedPassword) : int
 {
     global $conn;
     $stmt = null;
@@ -408,64 +465,21 @@ function db_register_user($username, $email, $hashedPassword)
         mysqli_stmt_execute($stmt);
         return mysqli_insert_id($conn);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error during insert registered user into DB.', [
-            'user' => $username,
-            'email' => $email,
+        security_log('error', 'Database error during user registration.', [
+            'username_attempt' => $username,
+            'email_attempt' => $email,
         ]);
-        throw $e;
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return -1;
 }
 
-function db_get_password_reset_token($token)
-{
-    global $conn;
-    $stmt = null;
-    $row = null;
-    try {
-        $stmt = mysqli_prepare($conn, 'SELECT id, user_id, created_at FROM password_reset_tokens WHERE token = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmt, 's', $token);
-        mysqli_stmt_execute($stmt);
-        $result = mysqli_stmt_get_result($stmt);
-        if ($result && mysqli_num_rows($result) > 0) {
-            $row = mysqli_fetch_assoc($result);
-        }
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error fetching password reset token.', []);
-        throw $e;
-    } finally {
-        if ($stmt) {
-            mysqli_stmt_close($stmt);
-        }
-    }
-    return $row;
-}
-
-function db_delete_password_reset_token($tokenId)
-{
-    global $conn;
-    $delete = null;
-    try {
-        $delete = mysqli_prepare($conn, 'DELETE FROM password_reset_tokens WHERE id = ?');
-        mysqli_stmt_bind_param($delete, 'i', $tokenId);
-        mysqli_stmt_execute($delete);
-        return mysqli_stmt_affected_rows($delete) > 0;
-    } catch (Exception $e) {
-        security_log('error', 'Failed to delete password reset token after use.', [
-            'token_id' => $tokenId,
-        ]);
-        throw $e;
-    } finally {
-        if ($delete) {
-            mysqli_stmt_close($delete);
-        }
-    }
-}
-
-function db_update_user_password($userId, $hashedPassword)
+function db_update_user_password(int $userId, string $hashedPassword) : bool
 {
     global $conn;
     $update = null;
@@ -473,20 +487,22 @@ function db_update_user_password($userId, $hashedPassword)
         $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
         mysqli_stmt_bind_param($update, 'si', $hashedPassword, $userId);
         mysqli_stmt_execute($update);
-        return mysqli_stmt_affected_rows($update) > 0;
+        return (mysqli_stmt_affected_rows($update) > 0);
     } catch (Exception $e) {
-        security_log('error', 'Database error updating password.', [
+        security_log('error', 'Database error updating user password.', [
             'user_id' => $userId,
         ]);
-        throw $e;
+        throw new Exception('Database error');
     } finally {
         if ($update) {
             mysqli_stmt_close($update);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_insert_audio($userId, $author, $title, $filePath, $isPremium)
+function db_insert_audio(int $userId, string $author, string $title, string $filePath, int $isPremium) : bool
 {
     global $conn;
     $stmt = null;
@@ -494,18 +510,22 @@ function db_insert_audio($userId, $author, $title, $filePath, $isPremium)
         $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
         mysqli_stmt_bind_param($stmt, 'isssi', $userId, $author, $title, $filePath, $isPremium);
         mysqli_stmt_execute($stmt);
-        return true;
+        return (myqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error during audio upload.', ['user_id' => $userId]);
-        throw $e;
+        security_log('error', 'Database error during audio upload.', [
+            'user_id' => $userId
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_insert_lyric($userId, $author, $title, $content, $isPremium)
+function db_insert_lyric(int $userId, string $author, string $title, string $content, int $isPremium) : bool
 {
     global $conn;
     $stmt = null;
@@ -513,36 +533,39 @@ function db_insert_lyric($userId, $author, $title, $content, $isPremium)
         $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, author, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
         mysqli_stmt_bind_param($stmt, 'isssi', $userId, $author, $title, $content, $isPremium);
         mysqli_stmt_execute($stmt);
-        return true;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error during lyric upload.', ['user_id' => $userId]);
-        throw $e;
+        security_log('error', 'Database error during lyric submission.', [
+            'user_id' => $userId
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_get_user_id_from_token($token)
+function db_get_user_id_from_token(string $token) : int
 {
     global $conn;
-    $user_id = null;
+    $user_id = -1;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn,
-            "SELECT user_id FROM verification_token 
-            WHERE token = ? AND expires_at > NOW()"
-        );
+        $stmt = mysqli_prepare($conn, "SELECT user_id FROM verification_token WHERE token = ? AND expires_at > NOW()");
         mysqli_stmt_bind_param($stmt, 's', $token);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
-
-        if ($row = mysqli_fetch_assoc($result)) {
-            $user_id = $row['user_id'];
+        if ($result && mysqli_num_rows($result) === 1) {
+            $user_id = mysqli_fetch_assoc($result)['user_id'];
         }
     } catch (mysqli_sql_exception $e) {
-        // Handle exception
+        security_log('error', 'Database error fetching user ID from verification token.', [
+            'token' => $token,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -551,7 +574,7 @@ function db_get_user_id_from_token($token)
     return $user_id;
 }
 
-function db_verify_user($userId)
+function db_verify_user(int $userId) : bool
 {
     global $conn;
     $stmt = null;
@@ -559,21 +582,26 @@ function db_verify_user($userId)
         $stmt = mysqli_prepare($conn, 'UPDATE users SET is_verified = 1 WHERE id = ?');
         mysqli_stmt_bind_param($stmt, 'i', $userId);
         mysqli_stmt_execute($stmt);
-        return mysqli_stmt_affected_rows($stmt) > 0;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        return false;
+        security_log('error', 'Database error verifying user.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_get_lyric_with_user($lyricId)
+function db_get_lyric_with_user(int $lyricId) : array
 {
     global $conn;
     $stmt = null;
-    $lyric = null;
+    $lyric = [];
     try {
         $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE lyrics.id = ? LIMIT 1');
         mysqli_stmt_bind_param($stmt, 'i', $lyricId);
@@ -583,7 +611,10 @@ function db_get_lyric_with_user($lyricId)
             $lyric = mysqli_fetch_assoc($result);
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Error fetching lyric for view.', ['lyric_id' => $lyricId]);
+        security_log('error', 'Database error fetching lyric with user.', [
+            'lyric_id' => $lyricId
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
@@ -592,29 +623,32 @@ function db_get_lyric_with_user($lyricId)
     return $lyric;
 }
 
-function db_update_profile($userId, $updates, $types, $params)
+function db_update_profile(int $userId, array $updates, string $types, array $params) : bool
 {
     global $conn;
-    $sql = 'UPDATE users SET ' . implode(', ', $updates) . ' WHERE id = ?';
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, $sql);
+        $stmt = mysqli_prepare($conn, 'UPDATE users SET ' . implode(', ', $updates) . ' WHERE id = ?');
         $types .= 'i';
         $params[] = $userId;
         mysqli_stmt_bind_param($stmt, $types, ...$params);
         mysqli_stmt_execute($stmt);
-        return true;
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Profile update exception.', ['user_id' => $userId, 'error' => $e->getMessage()]);
-        throw $e;
+        security_log('error', 'Database error updating user profile.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
 
-function db_check_username_exists_exclude_user($username, $excludeUserId)
+function db_check_username_exists_exclude_user(string $username, int $excludeUserId) : bool
 {
     global $conn;
     $stmt = null;
@@ -623,12 +657,18 @@ function db_check_username_exists_exclude_user($username, $excludeUserId)
         mysqli_stmt_bind_param($stmt, 'si', $username, $excludeUserId);
         mysqli_stmt_execute($stmt);
         mysqli_stmt_store_result($stmt);
-        return mysqli_stmt_num_rows($stmt) > 0;
+        return (mysqli_stmt_num_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        throw $e;
+        security_log('error', 'Database error during username existence check excluding user.', [
+            'username_attempt' => $username,
+            'exclude_user_id' => $excludeUserId,
+        ]);
+        throw new Exception('Database error');
     } finally {
         if ($stmt) {
             mysqli_stmt_close($stmt);
         }
     }
+    // Should not reach here
+    return false;
 }
