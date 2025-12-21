@@ -6,10 +6,11 @@ $user = current_user();
 $error = '';
 $success = '';
 
-function update_profile(array $user, ?string $rawUsername, ?string $rawPassword, ?string $rawConfirmPassword): array {
+function update_profile(array $user, ?string $rawUsername, ?string $rawOldPassword, ?string $rawPassword, ?string $rawConfirmPassword): array {
     $newUsername = trim($rawUsername);
-    $newPassword = trim($rawPassword);
-    $confirmPassword = trim($rawConfirmPassword);
+    $oldPassword = $rawOldPassword; // Don't trim passwords usually, but for consistency with previous code maybe? No, better not trim passwords.
+    $newPassword = $rawPassword;
+    $confirmPassword = $rawConfirmPassword;
 
     $updates = [];
     $types = '';
@@ -37,6 +38,14 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawPassword,
 
     // Validate Password
     if (!empty($newPassword)) {
+        if (empty($oldPassword)) {
+            return ['success' => false, 'message' => 'Current password is required to set a new password.'];
+        }
+        
+        if (!password_verify($oldPassword, $user['password'])) {
+             return ['success' => false, 'message' => 'Incorrect current password.'];
+        }
+
         if (strlen($newPassword) < 8) {
             return ['success' => false, 'message' => 'Password must be at least 8 characters long.'];
         } elseif ($newPassword !== $confirmPassword) {
@@ -70,10 +79,11 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawPassword,
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
-    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
-    $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
+    $rawOldPassword = $_POST['old_password'] ?? '';
+    $rawPassword = $_POST['password'] ?? '';
+    $rawConfirmPassword = $_POST['confirm_password'] ?? '';
 
-    $result = update_profile($user, $rawUsername, $rawPassword, $rawConfirmPassword);
+    $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
     
     if ($result['success']) {
         if (!empty($result['message'])) {
@@ -117,19 +127,35 @@ include __DIR__ . '/../partials/nav.php';
                        style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
             </div>
 
-            <div style="margin-bottom: 1rem;">
-                <label for="password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">New Password (leave blank to keep current)</label>
-                <input type="password" name="password" id="password" autocomplete="new-password"
-                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
-            </div>
-
             <div style="margin-bottom: 1.5rem;">
-                <label for="confirm_password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Confirm New Password</label>
-                <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password"
-                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                <button type="button" id="toggle-password-btn" class="button outline" 
+                        style="background: transparent; border: 1px solid var(--accent); color: var(--accent); padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s ease; margin: 0 auto;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    Change Password
+                </button>
+
+                <div id="password-fields" style="display: none; margin-top: 1.5rem; padding: 1.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--card-alt); animation: slideDown 0.3s ease-out;">
+                    <div style="margin-bottom: 1rem;">
+                        <label for="old_password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Current Password</label>
+                        <input type="password" name="old_password" id="old_password" autocomplete="current-password"
+                               style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                    </div>
+
+                    <div style="margin-bottom: 1rem;">
+                        <label for="password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">New Password</label>
+                        <input type="password" name="password" id="password" autocomplete="new-password"
+                               style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                    </div>
+
+                    <div style="margin-bottom: 0;">
+                        <label for="confirm_password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Confirm New Password</label>
+                        <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password"
+                               style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                    </div>
+                </div>
             </div>
 
-            <div class="form-actions">
+            <div class="form-actions" style="text-align: center;">
                 <button type="submit" class="button" 
                         style="background: var(--accent); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer;">
                     Update Profile
@@ -138,5 +164,41 @@ include __DIR__ . '/../partials/nav.php';
         </form>
     </section>
 </main>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const toggleBtn = document.getElementById('toggle-password-btn');
+    const passwordFields = document.getElementById('password-fields');
+    
+    if (toggleBtn && passwordFields) {
+        toggleBtn.addEventListener('click', function() {
+            const isHidden = passwordFields.style.display === 'none';
+            passwordFields.style.display = isHidden ? 'block' : 'none';
+            
+            // Update button state
+            if (isHidden) {
+                toggleBtn.style.background = 'var(--accent)';
+                toggleBtn.style.color = '#000';
+                toggleBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    Cancel Password Change
+                `;
+            } else {
+                toggleBtn.style.background = 'transparent';
+                toggleBtn.style.color = 'var(--accent)';
+                toggleBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    Change Password
+                `;
+                
+                // Clear fields when hiding
+                document.getElementById('old_password').value = '';
+                document.getElementById('password').value = '';
+                document.getElementById('confirm_password').value = '';
+            }
+        });
+    }
+});
+</script>
 
 <?php include __DIR__ . '/../partials/footer.php'; ?>
