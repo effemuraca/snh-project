@@ -4,7 +4,7 @@ function db_create_verification_token(int $user_id) : ?string
 {
     global $conn;
     for ($i = 0; $i < 3; $i++) {
-        $token = bin2hex(random_bytes(32));
+        $token = bin2hex(random_bytes(TOKEN_BYTE_LENGTH));
         $stmt = null;
         try {
             $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
