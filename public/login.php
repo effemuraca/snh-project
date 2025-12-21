@@ -6,8 +6,15 @@ define('MAX_FAILED_ATTEMPTS_LOGIN', 3);
 define('FAILED_ATTEMPTS_WINDOW', 10);
 define('LOCK_ACCOUNT_DURATION', 30*60);
 
-function authenticate(string $rawEmail, string $rawPassword): array|string
-{
+$allowedFields = [
+    'id',
+    'username',
+    'email',
+    'is_premium',
+    'is_admin',
+];
+
+function authenticate(string $rawEmail, string $rawPassword): array|string {
 
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
@@ -43,7 +50,7 @@ function authenticate(string $rawEmail, string $rawPassword): array|string
             return 'Invalid credentials or too many failed attempts.';
         }
 
-        return $user;
+        return array_intersect_key($user, array_flip($allowedFields));
     } catch (Exception $e) {
         return 'An error occurred. Please try again later.';
     }
