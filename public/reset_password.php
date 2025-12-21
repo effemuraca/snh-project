@@ -18,54 +18,38 @@ function evaluate_request() : string
     $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
     $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
     if (!$token) {
-        security_log('warning', 'Password reset attempt with missing or invalid token.', [
+        security_log('warning', 'Password reset attempt with wrongly formatted token.', [
             'token_state' => $rawTokenPost ? 'invalid' : 'missing',
         ]);
         return 'Invalid or expired reset token.';
     }
 
     try {
-        $row = db_get_password_reset_token($token);
-
-        if (!$row) {
+        $user_id = db_get_user_id_from_token($token);
+        if ($user_id === -1) {
             security_log('warning', 'Password reset attempt with invalid token.', [
                 'token_state' => $token ? 'provided' : 'missing',
             ]);
             return 'Invalid or expired reset token.';
         }
 
-        if (new DateTime($row['created_at']) < (new DateTime("-5 minutes"))) {
-            security_log('warning', 'Password reset attempt with expired token.', [
-                'token_id' => $row['id'],
-            ]);
-            return 'Invalid or expired reset token.';
-        }
-
-        if (!db_delete_password_reset_token($row['id'])) {
+        if (!db_delete_verification_token($token)) {
             throw new Exception('No rows affected');
         }
 
         // FIX: added hashing of passwords using Argon2id
-        try {
-            $hashedPassword = hash_password_secure($password);
-        } catch (RuntimeException $exception) {
-            security_log('error', 'Password hashing failed during reset.', [
-                'user_id' => $row['user_id'],
-            ]);
-            return 'An error occurred. Please try again later.';
-        }
-        
-        if (!db_update_user_password($row['user_id'], $hashedPassword)) {
+        $hashedPassword = hash_password_secure($password);
+        if (!db_update_user_password($user_id, $hashedPassword)) {
             throw new Exception('No rows affected');
         }
 
         // FIX: added secure_session_destroy to log out any existing sessions
         security_log('info', 'Password reset completed.', [
-            'user_id' => $row['user_id'],
+            'user_id' => $user_id,
         ]);
         secure_session_destroy();
         redirect_to('login.php');
-        exit;
+        
     } catch (Exception $e) {
         return 'An error occurred. Please try again later.';
     }
@@ -73,14 +57,7 @@ function evaluate_request() : string
 
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    try {
-        $message = evaluate_request();
-    } catch (Exception $e) {
-        security_log('error', 'Unhandled error during password reset.', [
-            'error' => $e->getMessage(),
-        ]);
-        $message = 'An error occurred. Please try again later.';
-    }
+    $message = evaluate_request();
 }
 
 $pageTitle = 'Set New Password';
