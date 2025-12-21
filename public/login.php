@@ -74,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // FIX: added session_regenerate_id to prevent session fixation attacks
             session_regenerate_id(true);
             $_SESSION['user'] = $result;
+            update_last_activity();
             security_log('info', 'User logged in.', ['user' => $result['email']]);
             redirect_to('dashboard.php');
         }

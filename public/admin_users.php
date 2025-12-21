@@ -1,6 +1,9 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login_and_admin();
+require_login();
+require_admin();
+require_activity();
+update_last_activity();
 
 function load_users(): array
 {

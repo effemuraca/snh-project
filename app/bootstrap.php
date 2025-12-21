@@ -176,10 +176,20 @@ function require_admin()
     }
 }
 
-function require_login_and_admin()
+function require_activity()
 {
-    require_login();
-    require_admin();
+    if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - 900) {
+        security_log('info', 'Session expired due to inactivity.', [
+            'user' => $_SESSION['user']['email'] ?? 'guest',
+        ]);
+        secure_session_destroy();
+        redirect_to('login.php');
+    }
+}
+
+function update_last_activity()
+{
+    $_SESSION['last_activity'] = time();
 }
 
 function require_no_login()
