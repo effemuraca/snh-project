@@ -213,11 +213,13 @@ function hash_password_secure($password)
     }
 
     if (!defined('PASSWORD_ARGON2ID')) {
+        security_log('error', 'Argon2id hashing is unavailable in this PHP build.', []);
         throw new RuntimeException('Argon2id hashing is unavailable in this PHP build.');
     }
 
     $hash = password_hash($password, PASSWORD_ARGON2ID);
     if ($hash === false) {
+        security_log('error', 'Password hashing failed using Argon2id.', []);
         throw new RuntimeException('Unable to hash password with Argon2id.');
     }
 
