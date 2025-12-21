@@ -41,20 +41,6 @@ CREATE TABLE IF NOT EXISTS audios (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE TABLE IF NOT EXISTS password_reset_tokens (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
-    token VARCHAR(255) NOT NULL,
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-);
-
-CREATE EVENT IF NOT EXISTS delete_expired_tokens
-ON SCHEDULE EVERY 1 HOUR
-DO
-    DELETE FROM password_reset_tokens
-    WHERE created_at < NOW() - INTERVAL 1 HOUR;
-
 CREATE TABLE IF NOT EXISTS failed_login (
     user_id INT NOT NULL,
     occurred_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -105,4 +91,3 @@ BEGIN
 END$$
 
 DELIMITER ;
-
