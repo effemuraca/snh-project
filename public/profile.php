@@ -95,7 +95,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
             return ['success' => true, 'message' => 'Profile updated successfully.'];
         } catch (mysqli_sql_exception $e) {
             // db_update_profile logs the error
-            return ['success' => false, 'message' => 'An error occurred while updating profile.'];
+            return 'An error occurred while updating profile.';
         }
     }
 
@@ -114,7 +114,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!empty($result['message'])) {
             $success = $result['message'];
             db_refresh_session_user($user['id']);
-            $user = current_user(); // Refresh local variable
+            $user = current_user();
         }
     } else {
         $error = $result['message'];

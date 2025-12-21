@@ -360,7 +360,7 @@ function db_count_failed_logins(int $userId, int $window) : int
     return $failed_attempts;
 }
 
-function db_count_failed_pwd_change($userId, $window)
+function db_count_failed_pwd_change($userId, $window) : int
 {
     global $conn;
     $failed_attempts = 0;
@@ -408,7 +408,7 @@ function db_lock_user(int $userId, string $lockUntil) : bool
     return false;
 }
 
-function db_lock_user_pwd($userId, $lockUntil)
+function db_lock_user_pwd($userId, $lockUntil) : bool
 {
     global $conn;
     $stmt = null;
