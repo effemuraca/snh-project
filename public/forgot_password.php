@@ -17,16 +17,24 @@ function evaluate_request() : string
             security_log('notice', 'Password reset requested for unknown username.', [
                 'email' => $email,
             ]);
-            // Don't reveal that the user doesn't exist
             return 'Reset link sent to ' . htmlspecialchars($email, ENT_QUOTES, 'UTF-8') . '.';
         }
 
         $token = db_create_verification_token($user['id']);
         if (!$token) {
+            security_log('error', 'Password reset requested but failed to create verification token.', [
+                'email' => $email,
+            ]);
             throw new Exception('Could not create verification token.');
         }
 
-        send_reset_email($user['email'], $token);
+        if (!send_email($user['email'], 'ResetPwd', $token)) {
+            security_log('error', 'Password reset requested but failed to send email.', [
+                'email' => $email,
+            ]);
+            throw new Exception('Email sending failed.');
+        }
+
         security_log('info', 'Password reset token issued.', [
             'user_id' => $user['id'],
             'email' => $email,
@@ -40,14 +48,7 @@ function evaluate_request() : string
 
 $message = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    try {
-        $message = evaluate_request();
-    } catch (Exception $e) {
-        security_log('error', 'Unhandled error during password reset request.', [
-            'error' => $e->getMessage(),
-        ]);
-        $message = 'An error occurred. Please try again later.';
-    }
+    $message = evaluate_request();
 }
 
 $pageTitle = 'Reset Password';
