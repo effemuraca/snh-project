@@ -2,12 +2,17 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_login();
 
+define('MAX_FAILED_ATTEMPTS_PWD_CHANGE', 3);
+define('FAILED_ATTEMPTS_WINDOW', 10);
+define('LOCK_ACCOUNT_DURATION', 30*60);
+
 $user = current_user();
 $error = '';
 $success = '';
 
-function update_profile(array $user, ?string $rawUsername, ?string $rawPassword, ?string $rawConfirmPassword): array {
+function update_profile(array $user, ?string $rawUsername, ?string $rawOldPassword, ?string $rawPassword, ?string $rawConfirmPassword): array {
     $newUsername = trim($rawUsername);
+    $oldPassword = trim($rawOldPassword);
     $newPassword = trim($rawPassword);
     $confirmPassword = trim($rawConfirmPassword);
 
@@ -18,39 +23,68 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawPassword,
     // Validate Username
     if ($newUsername && $newUsername !== $user['username']) {
         if (!preg_match('/^[A-Za-z0-9_\-]{3,50}$/', $newUsername)) {
-            return ['success' => false, 'message' => 'Username must be between 3 and 50 characters and contain only letters, numbers, underscores, and hyphens.'];
+            return 'Username must be between 3 and 50 characters and contain only letters, numbers, underscores, and hyphens.';
         }
         
         try {
             // Check if username exists
             if (db_check_username_exists_exclude_user($newUsername, $user['id'])) {
-                return ['success' => false, 'message' => 'Username already taken.'];
+                return 'Username already taken.';
             }
             $updates[] = 'username = ?';
             $types .= 's';
             $params[] = $newUsername;
         } catch (mysqli_sql_exception $e) {
             security_log('error', 'Database error checking username uniqueness.', ['user_id' => $user['id']]);
-            return ['success' => false, 'message' => 'Something went wrong.'];
+            return 'Something went wrong.';
         }
     }
 
     // Validate Password
-    if (!empty($newPassword)) {
-        if (strlen($newPassword) < 8) {
-            return ['success' => false, 'message' => 'Password must be at least 8 characters long.'];
-        } elseif ($newPassword !== $confirmPassword) {
-            return ['success' => false, 'message' => 'Passwords do not match.'];
-        } else {
-            try {
-                $hashedPassword = hash_password_secure($newPassword);
-                $updates[] = 'password = ?';
-                $types .= 's';
-                $params[] = $hashedPassword;
-            } catch (RuntimeException $e) {
-                security_log('error', 'Password hashing failed.', ['user_id' => $user['id']]);
-                return ['success' => false, 'message' => 'Error processing password.'];
+    if (!empty($newPassword) || !empty($oldPassword)) {
+        if ($newPassword === $oldPassword) {
+            return 'New password must be different from previous one.';
+        }
+        if ($newPassword !== $confirmPassword) {
+            return 'Passwords do not match.';
+        }
+
+        try {
+            // FORSE METTERE BY ID???
+            $user = db_get_verified_user_by_email($user['email']);
+            if (!$user) {
+                // Don't reveal that the user doesn't exist
+                return 'Something went wrong.';
             }
+
+            if (!empty($user['locked_pwd_until']) && strtotime($user['locked_pwd_until']) > time()) {
+                return 'Invalid credentials or too many failed attempts.';
+            }
+
+            // Check old password
+            if (empty($user['password']) || !verify_password_secure($oldPassword, $user['password'])) {
+                // Check failed attempts
+                $failed_attempts = db_count_failed_pwd_change($user['id'], FAILED_ATTEMPTS_WINDOW);
+
+                if ($failed_attempts + 1 >= MAX_FAILED_ATTEMPTS_PWD_CHANGE) {
+                    $lockUntil = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
+                    if (!db_lock_user_pwd($user['id'], $lockUntil)) {
+                        security_log('error', 'Could not update user lock status during failed login.', [
+                            'user_id' => $user['id'],
+                        ]);
+                    }
+                }
+                db_record_failed_login($user['id']);
+                return 'Invalid credentials or too many failed attempts.';
+            }
+            
+            $hashedPassword = hash_password_secure($newPassword);
+            $updates[] = 'password = ?';
+            $types .= 's';
+            $params[] = $hashedPassword;
+        } catch (RuntimeException $e) {
+            security_log('error', 'Password hashing failed.', ['user_id' => $user['id']]);
+            return 'Error processing password.';
         }
     }
 
@@ -65,15 +99,16 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawPassword,
         }
     }
 
-    return ['success' => true, 'message' => '']; // No changes
+    return 'Profile updated correctly.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
+    $rawOldPassword = filter_input(INPUT_POST, 'old_password') ?? '';
     $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
     $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
 
-    $result = update_profile($user, $rawUsername, $rawPassword, $rawConfirmPassword);
+    $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
     
     if ($result['success']) {
         if (!empty($result['message'])) {

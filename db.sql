@@ -10,7 +10,8 @@ CREATE TABLE IF NOT EXISTS users (
     is_admin TINYINT(1) NOT NULL DEFAULT 0,
     is_verified TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    locked_until DATETIME DEFAULT NULL
+    locked_until DATETIME DEFAULT NULL,
+    locked_pwd_until DATETIME DEFAULT NULL
 );
 
 CREATE EVENT IF NOT EXISTS unverified_users_cleaner

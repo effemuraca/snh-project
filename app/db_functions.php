@@ -319,12 +319,54 @@ function db_count_failed_logins($userId, $window)
     return $failed_attempts;
 }
 
+function db_count_failed_pwd_change($userId, $window)
+{
+    global $conn;
+    $failed_attempts = 0;
+    $stmt = null;
+    try {
+        $stmt = mysqli_prepare($conn, "SELECT COUNT(*) AS failed_attempts 
+                                       FROM failed_password_change
+                                       WHERE user_id = ? AND 
+                                             occurred_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)");
+        mysqli_stmt_bind_param($stmt, 'ii', $userId, $window);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_bind_result($stmt, $failed_attempts);
+        mysqli_stmt_fetch($stmt);
+    } catch (mysqli_sql_exception $e) {
+        // Handle exception
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
+    return $failed_attempts;
+}
+
 function db_lock_user($userId, $lockUntil)
 {
     global $conn;
     $stmt = null;
     try {
         $stmt = mysqli_prepare($conn, "UPDATE users SET locked_until = ? WHERE id = ?");
+        mysqli_stmt_bind_param($stmt, 'si', $lockUntil, $userId);
+        mysqli_stmt_execute($stmt);
+        return mysqli_stmt_affected_rows($stmt) > 0;
+    } catch (mysqli_sql_exception $e) {
+        return false;
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
+}
+
+function db_lock_user_pwd($userId, $lockUntil)
+{
+    global $conn;
+    $stmt = null;
+    try {
+        $stmt = mysqli_prepare($conn, "UPDATE users SET locked_pwd_until = ? WHERE id = ?");
         mysqli_stmt_bind_param($stmt, 'si', $lockUntil, $userId);
         mysqli_stmt_execute($stmt);
         return mysqli_stmt_affected_rows($stmt) > 0;
