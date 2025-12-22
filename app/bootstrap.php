@@ -209,7 +209,7 @@ function login_user(array $user)
     $_SESSION['anti_csrf_token'] = bin2hex(random_bytes(ANTI_CSRF_TOKEN_LENGTH));
     update_last_activity();
     // FIX: added session_regenerate_id to prevent session fixation attacks
-    regenerate_session_id();
+    session_regenerate_id();
 }
 
 function check_anti_csrf_token() : bool
