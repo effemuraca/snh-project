@@ -438,6 +438,29 @@ function db_record_failed_login(int $userId) : bool
     return false;
 }
 
+function db_record_failed_pwd_change(int $userId) : bool
+{
+    global $conn;
+    $stmt = null;
+    try {
+        $stmt = mysqli_prepare($conn, 'INSERT INTO failed_password_change (user_id) VALUES (?)');
+        mysqli_stmt_bind_param($stmt, 'i', $userId);
+        mysqli_stmt_execute($stmt);
+        return (mysqli_stmt_affected_rows($stmt) > 0);
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error recording failed password change attempt.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
+    // Should not reach here
+    return false;
+}
+
 function db_check_email_exists(string $email) : bool
 {
     global $conn;

@@ -57,8 +57,17 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
                         'user_id' => $user['id'],
                         'email' => $email,
                     ]);
+                    return 'Invalid credentials or too many failed attempts.';
                 }
 
+                $token = db_create_verification_token($user_id);
+                if (!$token) {
+                    security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
+                    return 'Invalid credentials or too many failed attempts.';
+                }
                 if (!send_email($email, 'LoginLock', $token)) {
                     security_log('error', 'Error during send email for login lock.', [
                         'user_id' => $user['id'],

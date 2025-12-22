@@ -27,6 +27,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
         try {
             // Check if username exists
             if (db_check_username_exists_exclude_user($newUsername, $user['id'])) {
+                security_log('warning', 'Attempted change of username to already existing one.', ['user_id' => $user['id']]);
                 return 'Username already taken.';
             }
             $updates[] = 'username = ?';
@@ -48,10 +49,8 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
         }
 
         try {
-            // FORSE METTERE BY ID???
             $user = db_get_verified_user_by_email($user['email']);
-            if (!$user) {
-                // Don't reveal that the user doesn't exist
+            if (empty($user)) {
                 return 'Something went wrong.';
             }
 
@@ -61,18 +60,52 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
 
             // Check old password
             if (empty($user['password']) || !verify_password_secure($oldPassword, $user['password'])) {
+
+                if (!db_record_failed_pwd_change($user['id'])) {
+                    security_log('error', 'Could not insert user password change failed attempt.', [
+                        'user_id' => $user['id'],
+                        'email' => $user['email'],
+                    ]);
+                    return 'Invalid credentials or too many failed attempts.';
+                }
+
                 // Check failed attempts
                 $failed_attempts = db_count_failed_pwd_change($user['id'], FAILED_ATTEMPTS_WINDOW);
 
-                if ($failed_attempts + 1 >= MAX_FAILED_ATTEMPTS_PWD_CHANGE) {
+                if(!is_int($failed_attempts) || $failed_attempts < 0) {
+                    security_log('error', 'Could not retrieve user password change failed attempts.', [
+                            'user_id' => $user['id'],
+                            'email' => $user['email'],
+                        ]);
+                    return 'Invalid credentials or too many failed attempts.';
+                }
+
+                if ($failed_attempts >= MAX_FAILED_ATTEMPTS_PWD_CHANGE) {
                     $lockUntil = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
                     if (!db_lock_user_pwd($user['id'], $lockUntil)) {
-                        security_log('error', 'Could not update user lock status during failed login.', [
+                        security_log('error', 'Could not update user lock status during failed password change.', [
                             'user_id' => $user['id'],
+                            'email' => $user['email'],
+                        ]);
+                        return 'Invalid credentials or too many failed attempts.';
+                    }
+                    
+                    $token = db_create_verification_token($user_id);
+                    if (!$token) {
+                        security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
+                            'user_id' => $user['id'],
+                            'email' => $user['email'],
+                        ]);
+                        return 'Invalid credentials or too many failed attempts.';
+                    }
+                    if (!send_email($email, 'PwdChangeLock', $token)) {
+                        security_log('error', 'Error during send email for password change lock.', [
+                            'user_id' => $user['id'],
+                            'email' => $email,
                         ]);
                     }
                 }
-                db_record_failed_login($user['id']);
+                
                 return 'Invalid credentials or too many failed attempts.';
             }
             
@@ -81,8 +114,8 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
             $types .= 's';
             $params[] = $hashedPassword;
         } catch (RuntimeException $e) {
-            security_log('error', 'Password hashing failed.', ['user_id' => $user['id']]);
-            return 'Error processing password.';
+            security_log('error', 'Unhandled exception.', ['user_id' => $user['id']]);
+            return 'Something went wrong.';
         }
     }
 
