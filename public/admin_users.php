@@ -69,6 +69,12 @@ function evaluate_request()
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Admin action blocked due to invalid CSRF token.', [
+            'admin_id' => current_user()['id'],
+        ]);
+        redirect_to('admin_users.php');
+    }
     try {
         evaluate_request();
     } catch (Exception $e) {
@@ -109,10 +115,12 @@ include __DIR__ . '/../partials/nav.php';
                             <td><?php echo !empty($row['is_admin']) ? 'Yes' : 'No'; ?></td>
                             <td class="table-actions">
                                 <form method="POST">
+                                    <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                                     <input type="hidden" name="user_id" value="<?php echo (int)($row['id'] ?? 0); ?>">
                                     <button type="submit" name="toggle_premium">Toggle Premium</button>
                                 </form>
                                 <form method="POST">
+                                    <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                                     <input type="hidden" name="user_id" value="<?php echo (int)($row['id'] ?? 0); ?>">
                                     <button type="submit" name="toggle_admin">Toggle Admin</button>
                                 </form>
