@@ -14,6 +14,8 @@ function evaluate_request() : string
         return 'All fields are required.';
     } elseif ($password !== $passwordConfirm) {
         return 'Passwords do not match.';
+    } elseif (!is_password_strong($password)) {
+        return 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.';
     }
 
     $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';

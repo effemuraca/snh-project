@@ -47,6 +47,9 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
         if ($newPassword !== $confirmPassword) {
             return 'Passwords do not match.';
         }
+        if (!is_password_strong($newPassword)) {
+            return 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.';
+        }
 
         try {
             $user = db_get_verified_user_by_email($user['email']);
