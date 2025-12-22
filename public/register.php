@@ -20,6 +20,24 @@ function register_user(string $rawUsername, string $rawEmail, string $rawPasswor
     }
 
     try {
+        // Verify username uniqueness
+        if (db_check_username_exists($username)) {
+            security_log('warning', 'Registration attempt with existing username.', [
+                'username_attempt' => $username,
+                'email_used' => $email,
+            ]);
+            return 'Username already exists.';
+        }
+        
+        // Verify email uniqueness
+        if (db_check_email_exists($email)) {
+            security_log('warning', 'Registration attempt with existing email.', [
+                'email_attempt' => $email,
+            ]);
+            send_email($email, 'AlertReg', null, null);
+            return 'A confirmation email has been sent to your email address.';
+        }
+        
         // FIX: added hashing of passwords using Argon2id
         try {
             $hashedPassword = hash_password_secure($password);
@@ -29,28 +47,10 @@ function register_user(string $rawUsername, string $rawEmail, string $rawPasswor
             ]);
             return 'Something went wrong.';
         }
-
-        // Verify email uniqueness
-        if (db_check_email_exists($email)) {
-            security_log('warning', 'Registration attempt with existing email.', [
-                'email_attempt' => $email,
-            ]);
-            send_email($email, 'AlertReg', null, null);
-            return 'A confirmation email has been sent to your email address.';
-        }
-
-        // Verify username uniqueness
-        if (db_check_username_exists($username)) {
-            security_log('warning', 'Registration attempt with existing username.', [
-                'username_attempt' => $username,
-                'email_used' => $email,
-            ]);
-            return 'Username already exists.';
-        }
-
+        
         $user_id = db_register_user($username, $email, $hashedPassword);
         
-        if (!$user_id) {
+        if (!is_int($user_id) || $user_id <= 0) {
             security_log('error', 'Unable to retrieve user id inserted into DB during registration.', [
                             'user' => $username,
                             'email' => $email,
@@ -74,11 +74,11 @@ function register_user(string $rawUsername, string $rawEmail, string $rawPasswor
             return 'Something went wrong.';
         }
         if (!send_email($email, 'VerifyReg', $token)) {
-                security_log('error', 'Error during send email for registration verification.', [
-                    'user_id' => $user_id,
-                    'username' => $username,
-                    'email' => $email,
-                ]);
+            security_log('error', 'Error during send email for registration verification.', [
+                'user_id' => $user_id,
+                'username' => $username,
+                'email' => $email,
+            ]);
             return 'Something went wrong.';
         }
         security_log('info', 'Confirmation email sent for registration verification.', [
