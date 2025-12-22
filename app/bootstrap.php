@@ -7,7 +7,10 @@ use Monolog\Processor\WebProcessor;
 ini_set('display_errors', '0');
 require __DIR__ . '/config.php';
 
-# FIX: Enforce HTTPS and HSTS headers
+// FIX: block XSS with Content-Security-Policy header
+header("Content-Security-Policy: script-src 'self'");
+
+// FIX: Enforce HTTPS and HSTS headers
 if (!headers_sent()) {
     // Verify if the request is already HTTPS
     $httpsDetected = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
