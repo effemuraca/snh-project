@@ -101,19 +101,26 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
-    $rawOldPassword = filter_input(INPUT_POST, 'old_password') ?? '';
-    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
-    $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
-
-    $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
-    
-    if ($result['success']) {
-        if (!empty($result['message'])) {
-            $success = $result['message'];
-        }
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Profile update blocked due to invalid CSRF token.', [
+            'user_id' => $user['id'],
+        ]);
+        $error = 'Invalid request. Please try again.';
     } else {
-        $error = $result['message'];
+        $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
+        $rawOldPassword = filter_input(INPUT_POST, 'old_password') ?? '';
+        $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
+        $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
+
+        $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
+        
+        if ($result['success']) {
+            if (!empty($result['message'])) {
+                $success = $result['message'];
+            }
+        } else {
+            $error = $result['message'];
+        }
     }
 }
 
@@ -136,6 +143,8 @@ include __DIR__ . '/../partials/nav.php';
         <?php endif; ?>
 
         <form action="profile.php" method="POST">
+            <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+
             <div style="margin-bottom: 1rem;">
                 <label for="email" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Email (Read-only)</label>
                 <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled 

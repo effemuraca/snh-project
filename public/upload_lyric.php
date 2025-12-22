@@ -42,20 +42,27 @@ function evaluate_request() : string
 
 $error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    try {
-        $error = evaluate_request();
-        if ($error) {
-            security_log('warning', 'Lyric upload failed.', [
-                'user_id' => $user['id'],
-                'error' => $error,
-            ]);
-        }
-    } catch (Exception $e) {
-        security_log('error', 'Unhandled error during lyric upload.', [
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Lyric upload blocked due to invalid CSRF token.', [
             'user_id' => $user['id'],
-            'error' => $e->getMessage(),
         ]);
-        $error = 'Failed to save lyric. Please try again.';
+        $error = 'Invalid request. Please try again.';
+    } else {
+        try {
+            $error = evaluate_request();
+            if ($error) {
+                security_log('warning', 'Lyric upload failed.', [
+                    'user_id' => $user['id'],
+                    'error' => $error,
+                ]);
+            }
+        } catch (Exception $e) {
+            security_log('error', 'Unhandled error during lyric upload.', [
+                'user_id' => $user['id'],
+                'error' => $e->getMessage(),
+            ]);
+            $error = 'Failed to save lyric. Please try again.';
+        }
     }
 }
 
@@ -72,6 +79,7 @@ include __DIR__ . '/../partials/nav.php';
             <p class="error flash"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p>
         <?php endif; ?>
         <form method="POST" class="stack-form">
+            <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
             <label>Author</label>
             <input type="text" name="author" required>
             <label>Title</label>

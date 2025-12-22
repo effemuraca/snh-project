@@ -203,6 +203,21 @@ function require_no_login()
     }
 }
 
+function login_user(array $user)
+{
+    $_SESSION['user'] = $user;
+    $_SESSION['anti_csrf_token'] = bin2hex(random_bytes(ANTI_CSRF_TOKEN_LENGTH));
+    update_last_activity();
+    // FIX: added session_regenerate_id to prevent session fixation attacks
+    regenerate_session_id();
+}
+
+function check_anti_csrf_token() : bool
+{
+    $token = $_POST['anti_csrf_token'] ?? '';
+    return isset($_SESSION['anti_csrf_token']) && hash_equals($_SESSION['anti_csrf_token'], $token);
+}
+
 require_once __DIR__ . '/db_functions.php';
 
 // FIX: send email
