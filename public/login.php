@@ -27,6 +27,10 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
 
         // FIX: check locked account and failed login logic
         if (!empty($user['locked_until']) && strtotime($user['locked_until']) > time()) {
+            security_log('warning', 'Blocked user tried to login.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
             return 'Invalid credentials or too many failed attempts.';
         }
 
@@ -60,7 +64,7 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
                     return 'Invalid credentials or too many failed attempts.';
                 }
 
-                $token = db_create_verification_token($user_id);
+                $token = db_create_verification_token($user['id']);
                 if (!$token) {
                     security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
                         'user_id' => $user['id'],

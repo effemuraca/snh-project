@@ -1,6 +1,8 @@
 ﻿<?php
 require __DIR__ . '/../app/bootstrap.php';
 $message = '';
+$error = '';
+$success = '';
 
 $rawToken = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
 
@@ -23,7 +25,7 @@ function process_verification(string $rawToken) : string {
             security_log('error', 'Could not update user verified status on DB.', [
                 'user_id' => $userId,
             ]);
-            return 'Something went wrong, try again.'
+            return 'Something went wrong, try again.';
         }
 
         security_log('info', 'New user registration completed and verified.', [
@@ -46,6 +48,11 @@ function process_verification(string $rawToken) : string {
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     try {
         $message = process_verification($rawToken);
+        if ($message === 'Account succeessfully registered.') {
+            $success = $message;
+        } else {
+            $error = $message;
+        }
     } catch (Exception $e) {
         security_log('error', 'Unhandled error during registration verification.', [
             'error' => $e->getMessage(),
@@ -64,8 +71,11 @@ include __DIR__ . '/../partials/head.php';
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Registration status:</h1>
-        <?php if ($message): ?>
-            <p class="error flash"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
+        <?php if ($error): ?>
+            <div class="alert error" style="color: var(--danger); margin-bottom: 1rem;"><?php echo htmlspecialchars($error); ?></div>
+        <?php endif; ?>
+        <?php if ($success): ?>
+            <div class="alert success" style="color: var(--accent); margin-bottom: 1rem;"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
     </div>
 </main>

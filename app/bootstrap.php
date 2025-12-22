@@ -10,6 +10,10 @@ require __DIR__ . '/config.php';
 // FIX: block XSS with Content-Security-Policy header
 header("Content-Security-Policy: script-src 'self'");
 
+// FIX: block clickjacking
+header("Content-Security-Policy: frame-ancestors 'none';");
+header("X-Frame-Options: DENY");
+
 // FIX: Enforce HTTPS and HSTS headers
 if (!headers_sent()) {
     // Verify if the request is already HTTPS
@@ -230,24 +234,25 @@ function send_email($email, $type, $token)
         $subject = 'Confirm your registration'; 
         $link = rtrim(BASE_URL, '/') . '/verify_registration.php?token=' . urlencode($token);
         $message = 'Click the link to confirm your registration ' . $link . "\n\n"
-                 . 'This link will expire in 5 minutes. If you did not request a registration, please ignore this email.';
+                 . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a registration, please ignore this email.';
     } elseif ($type === 'ResetPwd'){
         $subject = 'Password reset';
         $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
         $message = 'Click the link to reset your password: ' . $link . "\n\n"
-                . 'This link will expire in 5 minutes. If you did not request a password reset, please ignore this email.';
+                . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a password reset, please ignore this email.';
     } elseif ($type === 'AlertReg'){
         $subject = 'Registration alert';
-        $message = "We detected a registration attempt using your email address.\n\n If it was you, please ingore this email.";
+        $message = "We detected a registration attempt using your email address.\n\n"
+                    . "If it was you, please ingore this email.";
     } elseif ($type === 'LoginLock'){
         $subject = 'Login Alert';
         $message = "We detected too many failed attempts to login with your email.\n\n"
-                    . "We have currently blocked your account for " . LOCK_ACCOUNT_DURATION . " minutes.\n\n"
+                    . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
                     . "Please consider changing your password if it was not you.";
     } elseif ($type === 'PwdChangeLock'){
         $subject = 'Password Change Alert';
         $message = "We detected too many failed attempts to change your password.\n\n"
-                    . "We have currently blocked your account for " . LOCK_ACCOUNT_DURATION . " minutes.\n\n"
+                    . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
                     . "Please consider changing your password if it was not you.";
     } else {
         $subject = 'Security alert';    

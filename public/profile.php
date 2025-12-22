@@ -8,7 +8,7 @@ $user = current_user();
 $error = '';
 $success = '';
 
-function update_profile(array $user, ?string $rawUsername, ?string $rawOldPassword, ?string $rawPassword, ?string $rawConfirmPassword): array {
+function update_profile(array $user, ?string $rawUsername, ?string $rawOldPassword, ?string $rawPassword, ?string $rawConfirmPassword): string {
     $newUsername = trim($rawUsername);
     $oldPassword = trim($rawOldPassword);
     $newPassword = trim($rawPassword);
@@ -90,7 +90,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                         return 'Invalid credentials or too many failed attempts.';
                     }
                     
-                    $token = db_create_verification_token($user_id);
+                    $token = db_create_verification_token($user['id']);
                     if (!$token) {
                         security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
                             'user_id' => $user['id'],
@@ -98,39 +98,62 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                         ]);
                         return 'Invalid credentials or too many failed attempts.';
                     }
-                    if (!send_email($email, 'PwdChangeLock', $token)) {
+                    if (!send_email($user['email'], 'PwdChangeLock', $token)) {
                         security_log('error', 'Error during send email for password change lock.', [
                             'user_id' => $user['id'],
-                            'email' => $email,
+                            'email' => $user['email'],
                         ]);
                     }
                 }
                 
                 return 'Invalid credentials or too many failed attempts.';
             }
-            
-            $hashedPassword = hash_password_secure($newPassword);
+
+            try {
+                $hashedPassword = hash_password_secure($newPassword);
+            } catch (RuntimeException $exception) {
+                security_log('error', 'Password hashing failed during password change.', [
+                    'user_id' => $user['id'],
+                    'email' => $user['email'],
+                ]);
+                return 'Something went wrong.';
+            }
             $updates[] = 'password = ?';
             $types .= 's';
             $params[] = $hashedPassword;
-        } catch (RuntimeException $e) {
-            security_log('error', 'Unhandled exception.', ['user_id' => $user['id']]);
+        } catch (Exception $e) {
+            security_log('error', 'Unhandled exception.', [
+                'user_id' => $user['id'],
+                'email' => $user['email'],
+            ]);
             return 'Something went wrong.';
         }
     }
 
     if (!empty($updates)) {
         try {
-            db_update_profile($user['id'], $updates, $types, $params);
-            security_log('info', 'User updated profile.', ['user_id' => $user['id']]);
-            return ['success' => true, 'message' => 'Profile updated successfully.'];
-        } catch (mysqli_sql_exception $e) {
-            // db_update_profile logs the error
+            if (!db_update_profile($user['id'], $updates, $types, $params)) {
+                security_log('error', 'Could not update user\'s profile', [
+                    'user_id' => $user['id'],
+                    'email' => $user['email'],
+                ]);
+                return 'Something went wrong.';
+            }
+            security_log('info', 'User profile updated correctly.', [
+                'user_id' => $user['id'],
+                'email' => $user['email'],
+            ]);
+        } catch (Exception $e) {
+            security_log('error', 'Unhandled exception.', [
+                'user_id' => $user['id'],
+                'email' => $user['email'],
+            ]);
             return 'An error occurred while updating profile.';
         }
+        return 'Profile updated correctly.';
     }
 
-    return 'Profile updated correctly.';
+    return 'You selected no changes.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -147,12 +170,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
         
-        if ($result['success']) {
-            if (!empty($result['message'])) {
-                $success = $result['message'];
-            }
+        if ($result === 'Profile updated correctly.') {
+            $success = $result;
+            security_log('info', 'User changed his password.', ['user_id' => $user['id']]);
         } else {
-            $error = $result['message'];
+            $error = $result;
+            security_log('warning', 'Failed password change attempt.', ['user_id' => $user['id']]);
         }
     }
 }
