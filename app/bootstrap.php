@@ -224,6 +224,11 @@ function send_email($email, $type, $token)
     } elseif ($type === 'AlertReg'){
         $subject = 'Registration alert';
         $message = "We detected a registration attempt using your email address.\n\n If it was you, please ingore this email.";
+    } elseif ($type === 'LoginLock'){
+        $subject = 'Login Alert';
+        $message = "We detected too many failed attempts to login with your email.\n\n"
+                    . "We have currently blocked your account for " . LOCK_ACCOUNT_DURATION . " minutes.\n\n"
+                    . "Please consider changing your password if it was not you.";
     } else {
         $subject = 'Security alert';    
         $message = "We detected potentially suspicious activity with your account. Please change your password immediately.";

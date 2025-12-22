@@ -15,13 +15,13 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
 
-    if (!$email || $password === '') {
+    if (empty($email) || $password === '') {
         return 'All fields are required.';
     }
 
     try {
         $user = db_get_verified_user_by_email($email);
-        if (!$user) {
+        if (empty($user)) {
             // Don't reveal that the user doesn't exist
             return 'Invalid credentials or too many failed attempts.';
         }
@@ -32,17 +32,42 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
         }
 
         if (empty($user['password']) || !verify_password_secure($password, $user['password'])) {
+
+            if (!db_record_failed_login($user['id'])) {
+                security_log('error', 'Could not insert user login failed attempt.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
+                return 'Invalid credentials or too many failed attempts.';
+            }
+
             $failed_attempts = db_count_failed_logins($user['id'], FAILED_ATTEMPTS_WINDOW);
 
-            if ($failed_attempts + 1 >= MAX_FAILED_ATTEMPTS_LOGIN) {
+            if(!is_int($failed_attempts) || $failed_attempts < 0) {
+                security_log('error', 'Could not retrieve user login failed attempts.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
+                return 'Invalid credentials or too many failed attempts.';
+            }
+
+            if ($failed_attempts >= MAX_FAILED_ATTEMPTS_LOGIN) {
                 $lockUntil = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
                 if (!db_lock_user($user['id'], $lockUntil)) {
                     security_log('error', 'Could not update user lock status during failed login.', [
                         'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
+                }
+
+                if (!send_email($email, 'LoginLock', $token)) {
+                    security_log('error', 'Error during send email for login lock.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
                     ]);
                 }
             }
-            db_record_failed_login($user['id']);
+            
             return 'Invalid credentials or too many failed attempts.';
         }
 

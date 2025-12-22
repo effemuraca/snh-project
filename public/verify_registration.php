@@ -12,7 +12,7 @@ function process_verification(string $rawToken) : string {
 
     try {
         $userId = db_get_user_id_from_token($token);
-        if (!$userId) {
+        if (!is_int($userId) || $userId <= 0) {
             security_log('error', 'No verification token found in the DB.', [
                 'token_fragment' => substr($token, 0, 5) . '...'
             ]);
@@ -23,7 +23,7 @@ function process_verification(string $rawToken) : string {
             security_log('error', 'Could not update user verified status on DB.', [
                 'user_id' => $userId,
             ]);
-            throw new Exception('Verification failed');
+            return 'Something went wrong, try again.'
         }
 
         security_log('info', 'New user registration completed and verified.', [
