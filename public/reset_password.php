@@ -4,7 +4,7 @@ require_no_login();
 
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
 $rawTokenGet = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-$token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenGet)) ? trim($rawTokenGet) : '';
+$token = preg_match('/^[A-Fa-f0-9]{64}$/', trim($rawTokenGet)) ? trim($rawTokenGet) : '';
 
 function evaluate_request() : string
 {
@@ -17,7 +17,7 @@ function evaluate_request() : string
     }
 
     $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
+    $token = preg_match('/^[A-Fa-f0-9]{64}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
     if (!$token) {
         security_log('warning', 'Password reset attempt with wrongly formatted token.', [
             'token_state' => $rawTokenPost ? 'invalid' : 'missing',
