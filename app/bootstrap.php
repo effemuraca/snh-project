@@ -85,6 +85,7 @@ if (!$conn) {
     // FIX: Use redirect instead of die to avoid leaking sensitive info
     redirect_to('error.php');
 }
+mysqli_set_charset($conn, 'utf8mb4');
 
 // FIX: Created security_log to standardize logging with context
 function security_log($level, $message, array $context = [])
