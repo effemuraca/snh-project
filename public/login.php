@@ -2,18 +2,17 @@
 require __DIR__ . '/../app/bootstrap.php';
 require_no_login();
 
-$allowedFields = [
-    'id',
-    'username',
-    'email',
-    'is_premium',
-    'is_admin',
-];
-
 function authenticate(string $rawEmail, string $rawPassword): array|string {
 
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
+    $allowedFields = [
+        'id',
+        'username',
+        'email',
+        'is_premium',
+        'is_admin',
+    ];
 
     if (empty($email) || $password === '') {
         return 'All fields are required.';
