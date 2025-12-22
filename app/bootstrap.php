@@ -151,6 +151,13 @@ function secure_session_destroy()
     session_write_close();
 }
 
+// FIX: Enforce strong password policy
+function is_password_strong(string $password): bool
+{
+    // Min 10 chars, 1 uppercase, 1 number, 1 special char
+    return preg_match('/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/', $password);
+}
+
 function is_logged_in()
 {
     return isset($_SESSION['user']);

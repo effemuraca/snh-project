@@ -37,7 +37,7 @@ function evaluate_request() : string
     if (!in_array($extension, ['mp3'], true)) {
         return 'Audio file must be an MP3.';
     } elseif (!in_array($mimeType, $allowedMimeTypes, true)) {
-        return 'Invalid file type.';
+        return 'Invalid file content. Please ensure the file is a valid MP3 audio file.';
     }
     $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
     $filename = time() . '_' . $safeName;

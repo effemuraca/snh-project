@@ -19,6 +19,10 @@ function register_user(string $rawUsername, string $rawEmail, string $rawPasswor
         return 'Passwords do not match.';
     }
 
+    if (!is_password_strong($password)) {
+        return 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.';
+    }
+
     try {
         // Verify username uniqueness
         if (db_check_username_exists($username)) {
