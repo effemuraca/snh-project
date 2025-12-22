@@ -5,7 +5,7 @@ $message = '';
 $rawToken = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
 
 function process_verification(string $rawToken) : string {
-    $token = preg_match('/^[A-Fa-f0-9]{32}$/', trim($rawToken)) ? trim($rawToken) : '';
+    $token = preg_match('/^[A-Fa-f0-9]{64}$/', trim($rawToken)) ? trim($rawToken) : '';
     if ($token === '') {
         return 'Invalid or expired token.';
     }
