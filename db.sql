@@ -92,3 +92,18 @@ BEGIN
 END$$
 
 DELIMITER ;
+
+-- Common user: pwd = B1!bbbbbbb
+INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
+VALUES ('bbb', 'tmpmail@example.com', '$argon2id$v=19$m=65536,t=4,p=1$OENITk1Vd3gwekVIdFh6VA$LyKjUIErojChzhgWWdtTvuOkxV7zJXsFfT7QHFNRvaQ', 
+        0, 0, 1);
+
+-- Premium user: pwd = C1!ccccccc
+INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
+VALUES ('premium', 'tmp2mail@example.com', '$argon2id$v=19$m=65536,t=4,p=1$WTBJTFpFVlE3TjB2MHU4ag$b4zRb4hJdxlO4eiGS0lJDH0IhEOkhkQo6+eb72PzTUc', 
+        1, 0, 1);
+
+-- Admin user: pwd = D1!ddddddd
+INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
+VALUES ('admin', 'tmp3mail@example.com', '$argon2id$v=19$m=65536,t=4,p=1$TDNJc3ZWTzM5M09RZXJYRA$P8D1ZHO3N2yo1tsTjUsFR1MHTMvr+8RfqRIg0TvnsoE', 
+        0, 1, 1);

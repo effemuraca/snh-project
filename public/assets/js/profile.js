@@ -1,9 +1,9 @@
 document.addEventListener('DOMContentLoaded', function() {
      const toggleBtn = document.getElementById('toggle-password-btn');
     const passwordFields = document.getElementById('password-fields');
-    const lockIcon =  document.getElementById('#lock-icon');
-    const cancelIcon =  document.getElementById('#cancel-icon');
-    const labelSpan =  document.getElementById('#toggle-label');
+    const lockIcon =  document.getElementById('lock-icon');
+    const cancelIcon =  document.getElementById('cancel-icon');
+    const labelSpan =  document.getElementById('toggle-label');
 
     toggleBtn.addEventListener('click', function () {
         const isActive = passwordFields.style.display === 'none' || passwordFields.style.display === '';
