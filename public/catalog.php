@@ -1,9 +1,8 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
+$user = require_login();
 require_activity();
 update_last_activity();
-$user = current_user();
 
 function get_catalog_data() {
     global $user;

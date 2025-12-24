@@ -90,8 +90,8 @@ function db_toggle_user_premium(int $userId) : bool
         mysqli_stmt_execute($stmt);
         return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error fetching user by email.', [
-            'email' => $email,
+        security_log('error', 'Database error toggling user premium status.', [
+            'user_id' => $userId,
         ]);
         throw new Exception('Database error');
     } finally {

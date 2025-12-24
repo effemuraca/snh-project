@@ -4,11 +4,11 @@ $message = '';
 $error = '';
 $success = '';
 
-$rawToken = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
+$rawToken = $_GET['token'] ?? '';
 
 function process_verification(string $rawToken) : string {
-    $token = preg_match('/^[A-Fa-f0-9]{64}$/', trim($rawToken)) ? trim($rawToken) : '';
-    if ($token === '') {
+    $token = sanitize_hex_token($rawToken);
+    if (!$token) {
         return 'Invalid or expired token.';
     }
 

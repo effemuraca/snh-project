@@ -1,44 +1,34 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
+$user = require_login();
 require_activity();
 update_last_activity();
-$user = current_user();
 
 function evaluate_request() : string
 {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
-    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
-    $author = sanitize_author_name($rawAuthor);
-    $title = sanitize_song_title($rawTitle);
+    $rawAuthor = $_POST['author'] ?? '';
+    $rawTitle = $_POST['title'] ?? '';
+    $author = sanitize_string($rawAuthor, 'author');
+    $title = sanitize_string($rawTitle, 'title');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
     if (!$author) {
         return 'Author is required.';
     } elseif (!$title) {
         return 'Title is required.';
-    } elseif (!isset($_FILES['audio']) || !$_FILES['audio']['tmp_name']) {
-        return 'Audio file is required.';
+    }
+
+    $fileError = validate_uploaded_file($_FILES['audio'] ?? [], ['mp3'], ['audio/mpeg', 'audio/mp3']);
+    if ($fileError) {
+        return $fileError;
     }
 
     if (!is_dir(UPLOAD_DIR)) {
         mkdir(UPLOAD_DIR, 0777, true);
     }
     $originalName = basename($_FILES['audio']['name']);
-    $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
-    
-    // FIX: Added file type and MIME type validation to prevent malicious uploads
-    $finfo = new finfo(FILEINFO_MIME_TYPE);
-    $mimeType = $finfo->file($_FILES['audio']['tmp_name']);
-    $allowedMimeTypes = ['audio/mpeg', 'audio/mp3'];
-
-    if (!in_array($extension, ['mp3'], true)) {
-        return 'Audio file must be an MP3.';
-    } elseif (!in_array($mimeType, $allowedMimeTypes, true)) {
-        return 'Invalid file content. Please ensure the file is a valid MP3 audio file.';
-    }
     $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
     $filename = time() . '_' . $safeName;
     $destination = UPLOAD_DIR . $filename;

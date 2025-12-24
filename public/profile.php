@@ -1,18 +1,16 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
+$user = require_login();
 require_activity();
 update_last_activity();
-
-$user = current_user();
 $error = '';
 $success = '';
 
 function update_profile(array $user, ?string $rawUsername, ?string $rawOldPassword, ?string $rawPassword, ?string $rawConfirmPassword): string {
-    $newUsername = trim($rawUsername);
-    $oldPassword = trim($rawOldPassword);
-    $newPassword = trim($rawPassword);
-    $confirmPassword = trim($rawConfirmPassword);
+    $newUsername = sanitize_string($rawUsername, 'username');
+    $oldPassword = sanitize_string($rawOldPassword, 'password');
+    $newPassword = sanitize_string($rawPassword, 'password');
+    $confirmPassword = sanitize_string($rawConfirmPassword, 'password');
 
     $updates = [];
     $types = '';
@@ -20,10 +18,6 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
 
     // Validate Username
     if ($newUsername && $newUsername !== $user['username']) {
-        if (!preg_match('/^[A-Za-z0-9_\-]{3,50}$/', $newUsername)) {
-            return 'Username must be between 3 and 50 characters and contain only letters, numbers, underscores, and hyphens.';
-        }
-        
         try {
             // Check if username exists
             if (db_check_username_exists_exclude_user($newUsername, $user['id'])) {
@@ -166,10 +160,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         ]);
         $error = 'Invalid request. Please try again.';
     } else {
-        $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
-        $rawOldPassword = filter_input(INPUT_POST, 'old_password') ?? '';
-        $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
-        $rawConfirmPassword = filter_input(INPUT_POST, 'confirm_password') ?? '';
+        $rawUsername = $_POST['username'] ?? '';
+        $rawOldPassword = $_POST['old_password'] ?? '';
+        $rawPassword = $_POST['password'] ?? '';
+        $rawConfirmPassword = $_POST['confirm_password'] ?? '';
 
         $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
         
