@@ -8,9 +8,9 @@ function evaluate_request() : string
 {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
-    $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
-    $rawContent = filter_input(INPUT_POST, 'content', FILTER_UNSAFE_RAW) ?? '';
+    $rawAuthor = $_POST['author'] ?? '';
+    $rawTitle = $_POST['title'] ?? '';
+    $rawContent = $_POST['content'] ?? '';
     $author = sanitize_string($rawAuthor, 'author');
     $title = sanitize_string($rawTitle, 'title');
     $content = sanitize_string($rawContent, 'content');

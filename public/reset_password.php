@@ -11,9 +11,9 @@ if (!$token) {
 
 function evaluate_request() : string
 {
-    $password = trim(filter_input(INPUT_POST, 'password') ?? '');
-    $passwordConfirm = trim(filter_input(INPUT_POST, 'password_confirm') ?? '');
-    if ($password === '' || $passwordConfirm === '') {
+    $password = sanitize_string($_POST['password'] ?? '', 'password');
+    $passwordConfirm = sanitize_string($_POST['password_confirm'] ?? '', 'password');
+    if (!$password || !$passwordConfirm) {
         return 'All fields are required.';
     } elseif ($password !== $passwordConfirm) {
         return 'Passwords do not match.';

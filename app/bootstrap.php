@@ -329,7 +329,8 @@ function sanitize_string($value, $type)
 
 function sanitize_int_id($value)
 {
-    if ($value === null || $value === '') {
+    $value = trim($value ?? '');
+    if ($value === '') {
         return null;
     }
     return filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
@@ -338,7 +339,8 @@ function sanitize_int_id($value)
 function sanitize_hex_token($value)
 {
     $value = trim($value ?? '');
-    if ($value === '' || !preg_match('/^[A-Fa-f0-9]{64}$/', $value)) {
+    $tokenLength = TOKEN_BYTE_LENGTH * 2;
+    if ($value === '' || !preg_match('/^[0-9a-fA-F]{' . $tokenLength . '}$/', $value)) {
         return null;
     }
     return $value;

@@ -5,7 +5,7 @@ require_no_login();
 function authenticate(string $rawEmail, string $rawPassword): array|string {
 
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
-    $password = trim($rawPassword);
+    $password = sanitize_string($rawPassword, 'password');
     $allowedFields = [
         'id',
         'username',
@@ -14,7 +14,7 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
         'is_admin',
     ];
 
-    if (empty($email) || $password === '') {
+    if (empty($email) || !$password) {
         return 'All fields are required.';
     }
 
@@ -93,8 +93,8 @@ $error = '';
 
 // FIX: added sanitization and prepared statements to prevent SQL injection
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
-    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
+    $rawEmail = $_POST['email'] ?? '';
+    $rawPassword = $_POST['password'] ?? '';
 
     try {
         $result = authenticate($rawEmail, $rawPassword);

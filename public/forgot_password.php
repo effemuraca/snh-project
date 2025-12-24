@@ -7,7 +7,7 @@ function evaluate_request() : string
 {
     global $conn;
 
-    $email = trim(filter_input(INPUT_POST, 'email') ?? '');
+    $email = trim($_POST['email'] ?? '');
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return 'A valid email address is required.';
     }

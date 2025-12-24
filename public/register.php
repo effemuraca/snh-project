@@ -8,10 +8,10 @@ $message = '';
 function register_user(string $rawUsername, string $rawEmail, string $rawPassword, string $rawPasswordConfirm): string {
     $username = sanitize_string($rawUsername, 'username');
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
-    $password = trim($rawPassword);
-    $passwordConfirm = trim($rawPasswordConfirm);
+    $password = sanitize_string($rawPassword, 'password');
+    $passwordConfirm = sanitize_string($rawPasswordConfirm, 'password');
 
-    if (!$username || !$email || $password === '' || $passwordConfirm === '') {
+    if (!$username || !$email || !$password || !$passwordConfirm) {
         return 'All fields are required.';
     }
 
@@ -98,10 +98,10 @@ function register_user(string $rawUsername, string $rawEmail, string $rawPasswor
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawUsername = filter_input(INPUT_POST, 'username', FILTER_UNSAFE_RAW) ?? '';
-    $rawEmail = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL) ?? '';
-    $rawPassword = filter_input(INPUT_POST, 'password') ?? '';
-    $rawPasswordConfirm = filter_input(INPUT_POST, 'password_confirm') ?? '';
+    $rawUsername = $_POST['username'] ?? '';
+    $rawEmail = $_POST['email'] ?? '';
+    $rawPassword = $_POST['password'] ?? '';
+    $rawPasswordConfirm = $_POST['password_confirm'] ?? '';
 
     try {
         $message = register_user($rawUsername, $rawEmail, $rawPassword, $rawPasswordConfirm);
