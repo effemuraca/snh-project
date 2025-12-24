@@ -95,7 +95,7 @@ DELIMITER ;
 
 -- Common user: pwd = B1!bbbbbbb
 INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
-VALUES ('bbb', 'tmpmail@example.com', '$argon2id$v=19$m=65536,t=4,p=1$OENITk1Vd3gwekVIdFh6VA$LyKjUIErojChzhgWWdtTvuOkxV7zJXsFfT7QHFNRvaQ', 
+VALUES ('user', 'tmpmail@example.com', '$argon2id$v=19$m=65536,t=4,p=1$OENITk1Vd3gwekVIdFh6VA$LyKjUIErojChzhgWWdtTvuOkxV7zJXsFfT7QHFNRvaQ', 
         0, 0, 1);
 
 -- Premium user: pwd = C1!ccccccc
