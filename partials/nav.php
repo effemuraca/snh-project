@@ -12,11 +12,8 @@
             <?php if ((int)$user['is_admin'] === 1): ?>
                 <a href="admin_users.php">Admin Panel</a>
             <?php endif; ?>
-            <a href="profile.php" style="display: flex; align-items: center; gap: 8px;">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                    <circle cx="12" cy="7" r="4"></circle>
-                </svg>
+            <a href="profile.php" class="profile-link">
+                <img src="images/user.svg" alt="User profile" width="18" height="18">
                 <?php echo htmlspecialchars($user['username']); ?>
             </a>
             <a href="logout.php">Logout</a>

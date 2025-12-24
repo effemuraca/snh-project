@@ -213,8 +213,9 @@ include __DIR__ . '/../partials/nav.php';
             <div style="margin-bottom: 1.5rem;">
                 <button type="button" id="toggle-password-btn" class="button outline" 
                         style="background: transparent; border: 1px solid var(--accent); color: var(--accent); padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s ease; margin: 0 auto;">
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
-                    Change Password
+                        <img src="images/lock.svg" alt="Change password" width="16" height="16" id="lock-icon">
+                        <img src="images/cancel.svg" alt="Cancel" width="16" height="16" id="cancel-icon" style="display: none;">
+                    <span id="toggle-label">Change Password</span>
                 </button>
 
                 <div id="password-fields" style="display: none; margin-top: 1.5rem; padding: 1.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--card-alt); animation: slideDown 0.3s ease-out;">
