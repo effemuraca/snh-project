@@ -348,6 +348,11 @@ th {
     font-weight: 600;
 }
 
+.success {
+    color: var(--accent);
+    font-weight: 600;
+}
+
 .flash {
     margin: 12px 0;
 }
