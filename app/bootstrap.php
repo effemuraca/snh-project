@@ -106,14 +106,6 @@ function security_log($level, $message, array $context = [])
         $context['user'] = $_SESSION['user']['email'] ?? 'guest';
     }
 
-    if (!isset($context['request_uri']) && isset($_SERVER['REQUEST_URI'])) {
-        $context['request_uri'] = $_SERVER['REQUEST_URI'];
-    }
-
-    if (!isset($context['ip']) && isset($_SERVER['REMOTE_ADDR'])) {
-        $context['ip'] = $_SERVER['REMOTE_ADDR'];
-    }
-
     try {
         $securityLogger->log($level, $message, $context);
     } catch (Throwable $exception) {
@@ -162,33 +154,31 @@ function is_password_strong(string $password): bool
     return preg_match('/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/', $password);
 }
 
-function is_logged_in()
-{
-    return isset($_SESSION['user']);
-}
-
 function current_user()
 {
-    return is_logged_in() ? $_SESSION['user'] : null;
+    return $_SESSION['user'] ?? null;
 }
 
 function require_login()
 {
-    if (!is_logged_in()) {
+    $user = current_user();
+    if (!$user) {
         security_log('warning', 'Access control blocked unauthenticated request.');
         redirect_to('login.php');
     }
+    return $user;
 }
 
 function require_admin()
 {
-    $user = current_user();
-    if (!$user || $user['is_admin'] !== 1) {
+    $user = require_login();
+    if ($user['is_admin'] !== 1) {
         security_log('warning', 'Access control blocked non-admin request.', [
             'user' => $user['username'] ?? 'guest',
         ]);
         redirect_to('dashboard.php');
     }
+    return $user;
 }
 
 function require_activity()
@@ -209,7 +199,7 @@ function update_last_activity()
 
 function require_no_login()
 {
-    if (is_logged_in()) {
+    if (current_user()) {
         redirect_to('dashboard.php');
     }
 }
@@ -304,42 +294,37 @@ function safe_strlen($value)
     return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
 }
 
-function sanitize_song_title($value)
+function sanitize_string($value, $type)
 {
     $value = trim($value ?? '');
-    if ($value === '' || safe_strlen($value) > 150) {
+    if ($value === '') {
         return null;
     }
-    // Allow any Unicode letters, marks, numbers, punctuation, symbols, and spacing characters
-    if (!preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u', $value)) {
-        return null;
-    }
-    return strip_tags($value);
-}
 
-function sanitize_song_lyrics($value)
-{
-    $value = trim($value ?? '');
-    if ($value === '' || safe_strlen($value) > 20000) {
-        return null;
-    }
-    // Permit Unicode punctuation/symbols plus standard whitespace for lyric formatting
-    if (!preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}\r\n\t]+$/u', $value)) {
-        return null;
-    }
-    return strip_tags($value);
-}
+    $limits = [
+        'username' => ['min' => 3, 'max' => 50],
+        'password' => ['min' => 1, 'max' => 1000],
+        'title' => ['min' => 1, 'max' => 150],
+        'author' => ['min' => 1, 'max' => 120],
+        'content' => ['min' => 1, 'max' => 20000],
+    ];
 
-function sanitize_author_name($value)
-{
-    $value = trim($value ?? '');
-    if ($value === '' || safe_strlen($value) > 120) {
+    if (!isset($limits[$type])) {
         return null;
     }
-    if (!preg_match('/^[\p{L}\p{M}\p{N}\p{P}\p{S}\p{Zs}]+$/u', $value)) {
+
+    $limit = $limits[$type];
+    $length = safe_strlen($value);
+
+    if ($length < $limit['min'] || $length > $limit['max']) {
         return null;
     }
-    return strip_tags($value);
+
+    if ($type !== 'password') {
+        $value = strip_tags($value);
+    }
+
+    return $value;
 }
 
 function sanitize_int_id($value)
@@ -353,9 +338,53 @@ function sanitize_int_id($value)
 function sanitize_hex_token($value)
 {
     $value = trim($value ?? '');
-    if ($value === '' || !preg_match('/^[A-Fa-f0-9]{32}$/', $value)) {
+    if ($value === '' || !preg_match('/^[A-Fa-f0-9]{64}$/', $value)) {
         return null;
     }
     return $value;
+}
+
+function validate_uploaded_file(array $file, array $allowedExtensions, array $allowedMimeTypes): ?string
+{
+    // Check for proper file structure
+    if (!isset($file['error']) || is_array($file['error'])) {
+        return 'Invalid file parameters.';
+    }
+
+    // Check for upload errors
+    switch ($file['error']) {
+        case UPLOAD_ERR_OK:
+            break;
+        case UPLOAD_ERR_NO_FILE:
+            return 'No file sent.';
+        case UPLOAD_ERR_INI_SIZE:
+        case UPLOAD_ERR_FORM_SIZE:
+            return 'Exceeded filesize limit.';
+        default:
+            return 'Unknown errors.';
+    }
+
+    // Ensure file was uploaded via HTTP POST
+    if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
+        return 'Invalid file upload.';
+    }
+
+    $originalName = basename($file['name']);
+    $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+
+    // Validate file extension
+    if (!in_array($extension, $allowedExtensions, true)) {
+        return 'Invalid file extension.';
+    }
+
+    // FIX: Validate MIME type to prevent malicious uploads
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mimeType = $finfo->file($file['tmp_name']);
+
+    if (!in_array($mimeType, $allowedMimeTypes, true)) {
+        return 'Invalid file content.';
+    }
+
+    return null;
 }
 ?>

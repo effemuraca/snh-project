@@ -1,14 +1,13 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
+$user = require_login();
 require_activity();
 update_last_activity();
-$user = current_user();
 
 function get_lyric_data() {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $id = sanitize_int_id($_GET['id'] ?? null);
     if (!$id) {
         redirect_to('error.php');
     }

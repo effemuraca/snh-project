@@ -1,9 +1,8 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
+$user = require_login();
 require_activity();
 update_last_activity();
-$user = current_user();
 
 function evaluate_request() : string
 {
@@ -12,9 +11,9 @@ function evaluate_request() : string
     $rawAuthor = filter_input(INPUT_POST, 'author', FILTER_UNSAFE_RAW) ?? '';
     $rawTitle = filter_input(INPUT_POST, 'title', FILTER_UNSAFE_RAW) ?? '';
     $rawContent = filter_input(INPUT_POST, 'content', FILTER_UNSAFE_RAW) ?? '';
-    $author = sanitize_author_name($rawAuthor);
-    $title = sanitize_song_title($rawTitle);
-    $content = sanitize_song_lyrics($rawContent);
+    $author = sanitize_string($rawAuthor, 'author');
+    $title = sanitize_string($rawTitle, 'title');
+    $content = sanitize_string($rawContent, 'content');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
     if (!$author) {

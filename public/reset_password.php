@@ -3,8 +3,11 @@ require __DIR__ . '/../app/bootstrap.php';
 require_no_login();
 
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
-$rawTokenGet = filter_input(INPUT_GET, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-$token = preg_match('/^[A-Fa-f0-9]{64}$/', trim($rawTokenGet)) ? trim($rawTokenGet) : '';
+$rawTokenGet = $_GET['token'] ?? '';
+$token = sanitize_hex_token($rawTokenGet);
+if (!$token) {
+    $token = '';
+}
 
 function evaluate_request() : string
 {
@@ -18,8 +21,8 @@ function evaluate_request() : string
         return 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.';
     }
 
-    $rawTokenPost = filter_input(INPUT_POST, 'token', FILTER_SANITIZE_FULL_SPECIAL_CHARS) ?? '';
-    $token = preg_match('/^[A-Fa-f0-9]{64}$/', trim($rawTokenPost)) ? trim($rawTokenPost) : null;
+    $rawTokenPost = $_POST['token'] ?? '';
+    $token = sanitize_hex_token($rawTokenPost);
     if (!$token) {
         security_log('warning', 'Password reset attempt with wrongly formatted token.', [
             'token_state' => $rawTokenPost ? 'invalid' : 'missing',

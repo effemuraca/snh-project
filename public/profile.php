@@ -1,10 +1,8 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
+$user = require_login();
 require_activity();
 update_last_activity();
-
-$user = current_user();
 $error = '';
 $success = '';
 
@@ -20,8 +18,8 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
 
     // Validate Username
     if ($newUsername && $newUsername !== $user['username']) {
-        if (!preg_match('/^[A-Za-z0-9_\-]{3,50}$/', $newUsername)) {
-            return 'Username must be between 3 and 50 characters and contain only letters, numbers, underscores, and hyphens.';
+        if (!sanitize_string($newUsername, 'username')) {
+            return 'Username must be between 3 and 50 characters.';
         }
         
         try {

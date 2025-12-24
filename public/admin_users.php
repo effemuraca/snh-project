@@ -1,7 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
-require_login();
-require_admin();
+$user = require_admin();
 require_activity();
 update_last_activity();
 
@@ -19,9 +18,9 @@ function load_users(): array
 
 function evaluate_request()
 {
-    $user = current_user();
+    global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $userId = filter_input(INPUT_POST, 'user_id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $userId = sanitize_int_id($_POST['user_id'] ?? null);
     
     if (!$userId) {
         security_log('warning', 'Admin action blocked due to invalid user id.', [

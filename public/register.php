@@ -6,7 +6,7 @@ $message = '';
 
 // FIX: added function to handle user registration with security improvements
 function register_user(string $rawUsername, string $rawEmail, string $rawPassword, string $rawPasswordConfirm): string {
-    $username = preg_match('/^[A-Za-z0-9_\-]{3,50}$/', trim($rawUsername)) ? trim($rawUsername) : null;
+    $username = sanitize_string($rawUsername, 'username');
     $email = filter_var(trim($rawEmail), FILTER_VALIDATE_EMAIL);
     $password = trim($rawPassword);
     $passwordConfirm = trim($rawPasswordConfirm);
