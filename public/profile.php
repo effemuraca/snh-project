@@ -187,59 +187,52 @@ include __DIR__ . '/../partials/nav.php';
         </div>
         
         <?php if ($error): ?>
-            <div class="alert error" style="color: var(--danger); margin-bottom: 1rem;"><?php echo htmlspecialchars($error); ?></div>
+            <div class="alert error profile-alert-error"><?php echo htmlspecialchars($error); ?></div>
         <?php endif; ?>
         <?php if ($success): ?>
-            <div class="alert success" style="color: var(--accent); margin-bottom: 1rem;"><?php echo htmlspecialchars($success); ?></div>
+            <div class="alert success profile-alert-success"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
 
         <form action="profile.php" method="POST">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
 
-            <div style="margin-bottom: 1rem;">
-                <label for="email" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Email (Read-only)</label>
-                <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled 
-                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); border-radius: 8px;">
+            <div class="profile-margin-bottom">
+                <label for="email" class="profile-label">Email (Read-only)</label>
+                <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled class="profile-input">
             </div>
 
-            <div style="margin-bottom: 1rem;">
-                <label for="username" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Username</label>
-                <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required
-                       style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+            <div class="profile-margin-bottom">
+                <label for="username" class="profile-label">Username</label>
+                <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required class="profile-input">
             </div>
 
-            <div style="margin-bottom: 1.5rem;">
-                <button type="button" id="toggle-password-btn" class="button outline" 
-                        style="background: transparent; border: 1px solid var(--accent); color: var(--accent); padding: 10px 20px; border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s ease; margin: 0 auto;">
+            <div class="profile-margin-bottom-1-5">
+                <button type="button" id="toggle-password-btn" class="button outline profile-btn-outline">
                         <img src="images/lock.svg" alt="Change password" width="16" height="16" id="lock-icon">
-                        <img src="images/cancel.svg" alt="Cancel" width="16" height="16" id="cancel-icon" style="display: none;">
+                        <img src="images/cancel.svg" alt="Cancel" width="16" height="16" id="cancel-icon" class="profile-cancel-hidden">
                     <span id="toggle-label">Change Password</span>
                 </button>
 
-                <div id="password-fields" style="display: none; margin-top: 1.5rem; padding: 1.5rem; border: 1px solid var(--border); border-radius: 12px; background: var(--card-alt); animation: slideDown 0.3s ease-out;">
-                    <div style="margin-bottom: 1rem;">
-                        <label for="old_password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Current Password</label>
-                        <input type="password" name="old_password" id="old_password" autocomplete="current-password"
-                               style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                <div id="password-fields" class="profile-password-fields">
+                    <div class="profile-margin-bottom">
+                        <label for="old_password" class="profile-label">Current Password</label>
+                        <input type="password" name="old_password" id="old_password" autocomplete="current-password" class="profile-input">
                     </div>
 
-                    <div style="margin-bottom: 1rem;">
-                        <label for="password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">New Password</label>
-                        <input type="password" name="password" id="password" autocomplete="new-password"
-                               style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                    <div class="profile-margin-bottom">
+                        <label for="password" class="profile-label">New Password</label>
+                        <input type="password" name="password" id="password" autocomplete="new-password" class="profile-input">
                     </div>
 
-                    <div style="margin-bottom: 0;">
-                        <label for="confirm_password" style="display: block; margin-bottom: 0.5rem; color: var(--muted);">Confirm New Password</label>
-                        <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password"
-                               style="width: 100%; padding: 12px; background: var(--bg); border: 1px solid var(--border); color: var(--text); border-radius: 8px;">
+                    <div class="profile-margin-bottom-0">
+                        <label for="confirm_password" class="profile-label">Confirm New Password</label>
+                        <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" class="profile-input">
                     </div>
                 </div>
             </div>
 
-            <div class="form-actions" style="text-align: center;">
-                <button type="submit" class="button" 
-                        style="background: var(--accent); color: #000; border: none; padding: 12px 24px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+            <div class="form-actions profile-form-actions">
+                <button type="submit" class="button profile-btn-submit">
                     Update Profile
                 </button>
             </div>
