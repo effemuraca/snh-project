@@ -154,19 +154,44 @@ function is_password_strong(string $password): bool
     return preg_match('/^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}$/', $password);
 }
 
-function current_user()
+function current_user() : ?array
 {
-    return $_SESSION['user'] ?? null;
+    if (session_status() === PHP_SESSION_NONE) {
+        return null;
+    }
+    return $_SESSION['user'];
 }
 
-function require_login()
+function is_logged_in() : bool
 {
-    $user = current_user();
-    if (!$user) {
+    return isset($_SESSION['user']);
+}
+
+function update_last_activity()
+{
+    $_SESSION['last_activity'] = time();
+}
+
+function require_activity()
+{
+    if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - SESSION_TIMEOUT) {
+        security_log('info', 'Session expired due to inactivity.', [
+            'user' => $_SESSION['user']['email'] ?? 'guest',
+        ]);
+        secure_session_destroy();
+        redirect_to('login.php');
+    }
+    update_last_activity();
+}
+
+function require_login() : array
+{
+    if (!is_logged_in()) {
         security_log('warning', 'Access control blocked unauthenticated request.');
         redirect_to('login.php');
     }
-    return $user;
+    require_activity();
+    return current_user();
 }
 
 function require_admin()
@@ -181,36 +206,25 @@ function require_admin()
     return $user;
 }
 
-function require_activity()
-{
-    if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - SESSION_TIMEOUT) {
-        security_log('info', 'Session expired due to inactivity.', [
-            'user' => $_SESSION['user']['email'] ?? 'guest',
-        ]);
-        secure_session_destroy();
-        redirect_to('login.php');
-    }
-}
-
-function update_last_activity()
-{
-    $_SESSION['last_activity'] = time();
-}
-
 function require_no_login()
 {
-    if (current_user()) {
+    if (is_logged_in()) {
         redirect_to('dashboard.php');
     }
 }
 
 function login_user(array $user)
 {
+    // FIX: Regenerate session ID to prevent session fixation
+    session_regenerate_id(true);
     $_SESSION['user'] = $user;
     $_SESSION['anti_csrf_token'] = bin2hex(random_bytes(ANTI_CSRF_TOKEN_LENGTH));
     update_last_activity();
-    // FIX: added session_regenerate_id to prevent session fixation attacks
-    session_regenerate_id();
+}
+
+function logout_user()
+{
+    secure_session_destroy();
 }
 
 function check_anti_csrf_token() : bool
@@ -228,29 +242,29 @@ function send_email($email, $type, $token)
     $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
 
     if ($type === 'VerifyReg') {
-        $subject = 'Confirm your registration'; 
         $link = rtrim(BASE_URL, '/') . '/verify_registration.php?token=' . urlencode($token);
+        $subject = 'Confirm your registration';
         $message = 'Click the link to confirm your registration ' . $link . "\n\n"
                  . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a registration, please ignore this email.';
     } elseif ($type === 'ResetPwd'){
-        $subject = 'Password reset';
         $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
+        $subject = 'Password reset';
         $message = 'Click the link to reset your password: ' . $link . "\n\n"
-                . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a password reset, please ignore this email.';
+                 . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a password reset, please ignore this email.';
     } elseif ($type === 'AlertReg'){
         $subject = 'Registration alert';
         $message = "We detected a registration attempt using your email address.\n\n"
-                    . "If it was you, please ingore this email.";
+                 . "If it was you, please ingore this email.";
     } elseif ($type === 'LoginLock'){
         $subject = 'Login Alert';
         $message = "We detected too many failed attempts to login with your email.\n\n"
-                    . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
-                    . "Please consider changing your password if it was not you.";
+                 . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
+                 . "Please consider changing your password if it was not you.";
     } elseif ($type === 'PwdChangeLock'){
         $subject = 'Password Change Alert';
         $message = "We detected too many failed attempts to change your password.\n\n"
-                    . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
-                    . "Please consider changing your password if it was not you.";
+                 . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
+                 . "Please consider changing your password if it was not you.";
     } else {
         $subject = 'Security alert';    
         $message = "We detected potentially suspicious activity with your account. Please change your password immediately.";

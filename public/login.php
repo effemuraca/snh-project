@@ -105,8 +105,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             security_log('warning', 'Failed login attempt.', ['user_attempt' => $attemptedUser]);
         } else {
             login_user($result);
-            // FIX: Regenerate session ID to prevent session fixation
-            session_regenerate_id(true);
             security_log('info', 'User logged in.', ['user' => $result['email']]);
             redirect_to('dashboard.php');
         }

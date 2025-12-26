@@ -4,6 +4,6 @@ $user = require_login();
 
 // FIX: added secure_session_destroy to log out any existing sessions
 security_log('info', 'User logged out.', ['user' => $user['email'] ?? 'unknown']);
-secure_session_destroy();
+logout_user();
 redirect_to('login.php');
 ?>

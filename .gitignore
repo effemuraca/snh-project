@@ -1,4 +1,4 @@
-/vendor/
-/storage/logs/*.log
-/mailpit-windows-amd64/*
+vendor/
+storage/
+mailpit-windows-amd64/
 .env

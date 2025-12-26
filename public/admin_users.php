@@ -1,8 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 $user = require_admin();
-require_activity();
-update_last_activity();
 
 function load_users(): array
 {
@@ -70,7 +68,7 @@ function evaluate_request()
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_anti_csrf_token()) {
         security_log('warning', 'Admin action blocked due to invalid CSRF token.', [
-            'admin_id' => current_user()['id'],
+            'admin_id' => $user['id'],
         ]);
         redirect_to('admin_users.php');
     }

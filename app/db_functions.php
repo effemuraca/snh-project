@@ -153,17 +153,17 @@ function db_get_lyrics(int $userId, bool $isPremium) : array
 {
     global $conn;
     $lyrics = [];
-    $lyricsStmt = null;
+    $stmt = null;
     try {
         if ($isPremium) {
-            $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
-            mysqli_stmt_execute($lyricsStmt);
+            $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
+            mysqli_stmt_execute($stmt);
         } else {
-            $lyricsStmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
-            mysqli_stmt_bind_param($lyricsStmt, 'i', $userId);
-            mysqli_stmt_execute($lyricsStmt);
+            $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
+            mysqli_stmt_bind_param($stmt, 'i', $userId);
+            mysqli_stmt_execute($stmt);
         }
-        $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
+        $lyricsResult = mysqli_stmt_get_result($stmt);
         while ($row = mysqli_fetch_assoc($lyricsResult)) {
             $lyrics[] = $row;
         }
@@ -174,8 +174,8 @@ function db_get_lyrics(int $userId, bool $isPremium) : array
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($lyricsStmt) {
-            mysqli_stmt_close($lyricsStmt);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
     return $lyrics;
@@ -185,17 +185,17 @@ function db_get_audios(int $userId, bool $isPremium) : array
 {
     global $conn;
     $audios = [];
-    $audiosStmt = null;
+    $stmt = null;
     try {
         if ($isPremium) {
-            $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
-            mysqli_stmt_execute($audiosStmt);
+            $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
+            mysqli_stmt_execute($stmt);
         } else {
-            $audiosStmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
-            mysqli_stmt_bind_param($audiosStmt, 'i', $userId);
-            mysqli_stmt_execute($audiosStmt);
+            $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
+            mysqli_stmt_bind_param($stmt, 'i', $userId);
+            mysqli_stmt_execute($stmt);
         }
-        $audiosResult = mysqli_stmt_get_result($audiosStmt);
+        $audiosResult = mysqli_stmt_get_result($stmt);
         while ($row = mysqli_fetch_assoc($audiosResult)) {
             $audios[] = $row;
         }
@@ -206,8 +206,8 @@ function db_get_audios(int $userId, bool $isPremium) : array
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($audiosStmt) {
-            mysqli_stmt_close($audiosStmt);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
     return $audios;
@@ -216,15 +216,15 @@ function db_get_audios(int $userId, bool $isPremium) : array
 function db_get_user_lyrics(int $userId) : array
 {
     global $conn;
-    $myLyrics = [];
-    $lyricsStmt = null;
+    $userLyrics = [];
+    $stmt = null;
     try {
-        $lyricsStmt = mysqli_prepare($conn, 'SELECT * FROM lyrics WHERE user_id = ? ORDER BY created_at DESC');
-        mysqli_stmt_bind_param($lyricsStmt, 'i', $userId);
-        mysqli_stmt_execute($lyricsStmt);
-        $lyricsResult = mysqli_stmt_get_result($lyricsStmt);
+        $stmt = mysqli_prepare($conn, 'SELECT * FROM lyrics WHERE user_id = ? ORDER BY created_at DESC');
+        mysqli_stmt_bind_param($stmt, 'i', $userId);
+        mysqli_stmt_execute($stmt);
+        $lyricsResult = mysqli_stmt_get_result($stmt);
         while ($row = mysqli_fetch_assoc($lyricsResult)) {
-            $myLyrics[] = $row;
+            $userLyrics[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error fetching user lyrics.', [
@@ -232,25 +232,25 @@ function db_get_user_lyrics(int $userId) : array
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($lyricsStmt) {
-            mysqli_stmt_close($lyricsStmt);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
-    return $myLyrics;
+    return $userLyrics;
 }
 
 function db_get_user_audios(int $userId) : array
 {
     global $conn;
-    $myAudios = [];
-    $audioStmt = null;
+    $userAudios = [];
+    $stmt = null;
     try {
-        $audioStmt = mysqli_prepare($conn, 'SELECT * FROM audios WHERE user_id = ? ORDER BY created_at DESC');
-        mysqli_stmt_bind_param($audioStmt, 'i', $userId);
-        mysqli_stmt_execute($audioStmt);
-        $audioResult = mysqli_stmt_get_result($audioStmt);
+        $stmt = mysqli_prepare($conn, 'SELECT * FROM audios WHERE user_id = ? ORDER BY created_at DESC');
+        mysqli_stmt_bind_param($stmt, 'i', $userId);
+        mysqli_stmt_execute($stmt);
+        $audioResult = mysqli_stmt_get_result($stmt);
         while ($row = mysqli_fetch_assoc($audioResult)) {
-            $myAudios[] = $row;
+            $userAudios[] = $row;
         }
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error fetching user audios.', [
@@ -258,11 +258,11 @@ function db_get_user_audios(int $userId) : array
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($audioStmt) {
-            mysqli_stmt_close($audioStmt);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
-    return $myAudios;
+    return $userAudios;
 }
 
 function db_get_audio_with_user(int $audioId) : array
@@ -464,21 +464,21 @@ function db_record_failed_pwd_change(int $userId) : bool
 function db_check_email_exists(string $email) : bool
 {
     global $conn;
-    $stmtEmail = null;
+    $stmt = null;
     try {
-        $stmtEmail = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmtEmail, 's', $email);
-        mysqli_stmt_execute($stmtEmail);
-        mysqli_stmt_store_result($stmtEmail);
-        return (mysqli_stmt_num_rows($stmtEmail) > 0);
+        $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE email = ? LIMIT 1');
+        mysqli_stmt_bind_param($stmt, 's', $email);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_store_result($stmt);
+        return (mysqli_stmt_num_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error during email existence check.', [
             'email_attempt' => $email,
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($stmtEmail) {
-            mysqli_stmt_close($stmtEmail);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
     // Should not reach here
@@ -488,21 +488,21 @@ function db_check_email_exists(string $email) : bool
 function db_check_username_exists(string $username) : bool
 {
     global $conn;
-    $stmtUser = null;
+    $stmt = null;
     try {
-        $stmtUser = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
-        mysqli_stmt_bind_param($stmtUser, 's', $username);
-        mysqli_stmt_execute($stmtUser);
-        mysqli_stmt_store_result($stmtUser);
-        return (mysqli_stmt_num_rows($stmtUser) > 0);
+        $stmt = mysqli_prepare($conn, 'SELECT id FROM users WHERE username = ? LIMIT 1');
+        mysqli_stmt_bind_param($stmt, 's', $username);
+        mysqli_stmt_execute($stmt);
+        mysqli_stmt_store_result($stmt);
+        return (mysqli_stmt_num_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error during username existence check.', [
             'username_attempt' => $username,
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($stmtUser) {
-            mysqli_stmt_close($stmtUser);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
     // Should not reach here
@@ -536,20 +536,20 @@ function db_register_user(string $username, string $email, string $hashedPasswor
 function db_update_user_password(int $userId, string $hashedPassword) : bool
 {
     global $conn;
-    $update = null;
+    $stmt = null;
     try {
-        $update = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
-        mysqli_stmt_bind_param($update, 'si', $hashedPassword, $userId);
-        mysqli_stmt_execute($update);
-        return (mysqli_stmt_affected_rows($update) > 0);
+        $stmt = mysqli_prepare($conn, 'UPDATE users SET password = ? WHERE id = ?');
+        mysqli_stmt_bind_param($stmt, 'si', $hashedPassword, $userId);
+        mysqli_stmt_execute($stmt);
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (Exception $e) {
         security_log('error', 'Database error updating user password.', [
             'user_id' => $userId,
         ]);
         throw new Exception('Database error');
     } finally {
-        if ($update) {
-            mysqli_stmt_close($update);
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
         }
     }
     // Should not reach here

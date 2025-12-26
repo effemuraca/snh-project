@@ -1,8 +1,6 @@
 <?php
 require __DIR__ . '/../app/bootstrap.php';
 $user = require_login();
-require_activity();
-update_last_activity();
 
 function get_lyric_data() {
     global $user;
