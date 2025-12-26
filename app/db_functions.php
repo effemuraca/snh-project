@@ -564,7 +564,7 @@ function db_insert_audio(int $userId, string $author, string $title, string $fil
         $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_path, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
         mysqli_stmt_bind_param($stmt, 'isssi', $userId, $author, $title, $filePath, $isPremium);
         mysqli_stmt_execute($stmt);
-        return (myqli_stmt_affected_rows($stmt) > 0);
+        return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error during audio upload.', [
             'user_id' => $userId
