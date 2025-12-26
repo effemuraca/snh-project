@@ -13,7 +13,7 @@
                 <a href="admin_users.php">Admin Panel</a>
             <?php endif; ?>
             <a href="profile.php" class="profile-link">
-                <img src="images/user.svg" alt="User profile" width="18" height="18">
+                <img src="assets/images/user.svg" alt="User profile" width="18" height="18">
                 <?php echo htmlspecialchars($user['username']); ?>
             </a>
             <a href="logout.php">Logout</a>

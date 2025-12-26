@@ -208,8 +208,8 @@ include __DIR__ . '/../partials/nav.php';
 
             <div class="profile-margin-bottom-1-5">
                 <button type="button" id="toggle-password-btn" class="button outline profile-btn-outline">
-                        <img src="images/lock.svg" alt="Change password" width="16" height="16" id="lock-icon">
-                        <img src="images/cancel.svg" alt="Cancel" width="16" height="16" id="cancel-icon" class="profile-cancel-hidden">
+                        <img src="assets/images/lock.svg" alt="Change password" width="16" height="16" id="lock-icon">
+                        <img src="assets/images/cancel.svg" alt="Cancel" width="16" height="16" id="cancel-icon" class="profile-cancel-hidden">
                     <span id="toggle-label">Change Password</span>
                 </button>
 
