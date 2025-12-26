@@ -130,8 +130,8 @@ include __DIR__ . '/../partials/head.php';
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="registerForm">
             <label>Username</label>
-            <p class="form-hint"> Must be between 3 and 50 characters, included.</p>
-            <input type="text" name="username" required>
+            <p class="form-hint"> Must be between 3 and 32 characters, included.</p>
+            <input type="text" name="username" pattern=".{3,32}" required>
             <label>Email</label>
             <input type="email" name="email" required>
             <label>Password</label>

@@ -246,21 +246,21 @@ function send_email($email, $type, $token)
         $subject = 'Confirm your registration';
         $message = 'Click the link to confirm your registration ' . $link . "\n\n"
                  . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a registration, please ignore this email.';
-    } elseif ($type === 'ResetPwd'){
+    } elseif ($type === 'ResetPwd') {
         $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
         $subject = 'Password reset';
         $message = 'Click the link to reset your password: ' . $link . "\n\n"
                  . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a password reset, please ignore this email.';
-    } elseif ($type === 'AlertReg'){
+    } elseif ($type === 'AlertReg') {
         $subject = 'Registration alert';
         $message = "We detected a registration attempt using your email address.\n\n"
                  . "If it was you, please ingore this email.";
-    } elseif ($type === 'LoginLock'){
+    } elseif ($type === 'LoginLock') {
         $subject = 'Login Alert';
         $message = "We detected too many failed attempts to login with your email.\n\n"
                  . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
                  . "Please consider changing your password if it was not you.";
-    } elseif ($type === 'PwdChangeLock'){
+    } elseif ($type === 'PwdChangeLock') {
         $subject = 'Password Change Alert';
         $message = "We detected too many failed attempts to change your password.\n\n"
                  . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
@@ -316,10 +316,10 @@ function sanitize_string($value, $type)
     }
 
     $limits = [
-        'username' => ['min' => 3, 'max' => 50],
-        'password' => ['min' => 1, 'max' => 1000],
+        'username' => ['min' => 3, 'max' => 32],
+        'password' => ['min' => 10, 'max' => 64],
         'title' => ['min' => 1, 'max' => 150],
-        'author' => ['min' => 1, 'max' => 120],
+        'author' => ['min' => 1, 'max' => 150],
         'content' => ['min' => 1, 'max' => 20000],
     ];
 

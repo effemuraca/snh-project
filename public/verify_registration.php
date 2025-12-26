@@ -79,7 +79,7 @@ include __DIR__ . '/../partials/head.php';
         <?php endif; ?>
     </div>
     <div class="auth-links">
-        <a href="register.php">Return to registration page</a>
+        <a href="login.php">Go to login page</a>
     </div>
 </main>
 

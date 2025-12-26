@@ -608,7 +608,7 @@ function db_get_user_id_from_token(string $token) : int
     $user_id = -1;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, "SELECT user_id FROM verification_token WHERE token = ? AND expires_at > NOW()");
+        $stmt = mysqli_prepare($conn, "SELECT user_id FROM verification_token WHERE token = ? AND expires_at > NOW() LIMIT 1");
         mysqli_stmt_bind_param($stmt, 's', $token);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);

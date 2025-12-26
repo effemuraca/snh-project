@@ -14,7 +14,7 @@ $env = static function (string $key, $default = null) {
 define('DB_HOST', $env('DB_HOST', 'localhost'));
 define('DB_USER', $env('DB_USER', 'root'));
 define('DB_PASS', $env('DB_PASS', ''));
-define('DB_NAME', $env('DB_NAME', 'music_site'));
+define('DB_NAME', $env('DB_NAME', 'music_hub'));
 // FIX: Enforce HTTPS and HSTS settings
 define('FORCE_HTTPS', (bool)(int)$env('FORCE_HTTPS', 1));
 define('HSTS_MAX_AGE', (int)$env('HSTS_MAX_AGE', 31536000));

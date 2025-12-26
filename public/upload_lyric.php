@@ -78,11 +78,11 @@ include __DIR__ . '/../partials/nav.php';
         <form method="POST" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
             <label>Author</label>
-            <input type="text" name="author" required>
+            <input type="text" name="author" pattern=".{1,150}" required>
             <label>Title</label>
-            <input type="text" name="title" required>
+            <input type="text" name="title" pattern=".{1,150}" required>
             <label>Lyrics</label>
-            <textarea name="content" rows="10" required></textarea>
+            <textarea name="content" pattern=".{1,20000}" rows="10" required></textarea>
             <label class="checkbox">
                 <input type="checkbox" name="is_premium"> Premium content
             </label>

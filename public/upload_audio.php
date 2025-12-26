@@ -93,9 +93,9 @@ include __DIR__ . '/../partials/nav.php';
         <form method="POST" enctype="multipart/form-data" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
             <label>Author</label>
-            <input type="text" name="author" required>
+            <input type="text" name="author" pattern=".{1,150}" required>
             <label>Title</label>
-            <input type="text" name="title" required>
+            <input type="text" name="title" pattern=".{1,150}" required>
             <label>Audio File (MP3)</label>
             <input type="file" name="audio" accept="audio/mpeg">
             <label class="checkbox">
