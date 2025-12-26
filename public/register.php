@@ -135,12 +135,12 @@ include __DIR__ . '/../partials/head.php';
             <label>Email</label>
             <input type="email" name="email" required>
             <label>Password</label>
-            <p class="form-hint">Must be at least 10 characters and include one uppercase letter, one number, and one special character.</p>
+            <p class="form-hint">Must be at least 10 characters and include one lowercase letter, one uppercase letter, one number, and one special character.</p>
             <input type="password"
                    name="password"
                    id="registerPassword"
                    pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
-                   title="At least 10 chars with 1 uppercase, 1 lowercase, 1 number, 1 special character"
+                   title="At least 10 chars with 1 lowercase, 1 uppercase, 1 number, 1 special character"
                    required>
             <label>Confirm Password</label>
             <input type="password" name="password_confirm" id="registerPasswordConfirm" required>

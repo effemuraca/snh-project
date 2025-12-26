@@ -2,3 +2,4 @@ vendor/
 storage/
 mailpit-windows-amd64/
 .env
+copy.bat
