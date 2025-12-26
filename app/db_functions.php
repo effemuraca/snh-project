@@ -566,6 +566,10 @@ function db_insert_audio(int $userId, string $author, string $title, string $fil
         mysqli_stmt_execute($stmt);
         return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
+        if ($e->getCode() === 1062) {
+            // Duplicate title+author
+            throw new Exception('duplicate');
+        }
         security_log('error', 'Database error during audio upload.', [
             'user_id' => $userId
         ]);
@@ -589,6 +593,10 @@ function db_insert_lyric(int $userId, string $author, string $title, string $con
         mysqli_stmt_execute($stmt);
         return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
+        if ($e->getCode() === 1062) {
+            // Duplicate title+author
+            throw new Exception('duplicate');
+        }
         security_log('error', 'Database error during lyric submission.', [
             'user_id' => $userId
         ]);

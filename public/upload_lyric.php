@@ -9,21 +9,26 @@ function evaluate_request() : string
     $rawAuthor = $_POST['author'] ?? '';
     $rawTitle = $_POST['title'] ?? '';
     $rawContent = $_POST['content'] ?? '';
-    $author = sanitize_string($rawAuthor, 'author');
     $title = sanitize_string($rawTitle, 'title');
     $content = sanitize_string($rawContent, 'content');
+    $author = $user['username'];
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
-    if (!$author) {
-        return 'Author is required.';
-    } elseif (!$title) {
+    if (!$title) {
         return 'Title is required.';
     } elseif (!$content) {
         return 'Lyrics content is required.';
     }
 
     try {
-        db_insert_lyric($user['id'], $author, $title, $content, $isPremium);
+        try {
+            db_insert_lyric($user['id'], $author, $title, $content, $isPremium);
+        } catch (Exception $e) {
+            if ($e->getMessage() === 'duplicate') {
+                return 'You already uploaded lyrics with this title.';
+            }
+            throw $e;
+        }
         security_log('info', 'Lyric upload recorded.', [
             'user_id' => $user['id'],
             'author' => $author,
@@ -77,8 +82,6 @@ include __DIR__ . '/../partials/nav.php';
         <?php endif; ?>
         <form method="POST" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-            <label>Author</label>
-            <input type="text" name="author" pattern=".{1,150}" required>
             <label>Title</label>
             <input type="text" name="title" pattern=".{1,150}" required>
             <label>Lyrics</label>
