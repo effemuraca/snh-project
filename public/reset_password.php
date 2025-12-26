@@ -18,7 +18,7 @@ function evaluate_request() : string
     } elseif ($password !== $passwordConfirm) {
         return 'Passwords do not match.';
     } elseif (!is_password_strong($password)) {
-        return 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.';
+        return 'Password must be at least 10 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.';
     }
 
     $rawTokenPost = $_POST['token'] ?? '';
@@ -87,8 +87,8 @@ include __DIR__ . '/../partials/head.php';
             <input type="password"
                    name="password"
                    id="resetPassword"
-                   pattern="(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
-                   title="At least 10 chars with 1 uppercase, 1 number, 1 special character"
+                   pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
+                   title="At least 10 chars with 1 uppercase, 1 lowercase, 1 number, 1 special character"
                    required>
             <label>Confirm New Password</label>
             <input type="password" name="password_confirm" id="resetPasswordConfirm" required>
