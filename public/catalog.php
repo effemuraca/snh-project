@@ -5,8 +5,8 @@ $user = require_login();
 function get_catalog_data() {
     global $user;
     try {
-        $lyrics = db_get_lyrics($user['id'], $user['is_premium']);
-        $audios = db_get_audios($user['id'], $user['is_premium']);
+        $lyrics = db_get_lyrics($user['id'], $user['is_premium'], $user['is_admin']);
+        $audios = db_get_audios($user['id'], $user['is_premium'], $user['is_admin']);
         return [$lyrics, $audios];
     } catch (Exception $e) {
         security_log('error', 'Failed to load catalog data.', [

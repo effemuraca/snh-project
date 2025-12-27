@@ -149,13 +149,13 @@ function db_get_all_users() : array
     return $users;
 }
 
-function db_get_lyrics(int $userId, bool $isPremium) : array
+function db_get_lyrics(int $userId, bool $isPremium, bool $isAdmin) : array
 {
     global $conn;
     $lyrics = [];
     $stmt = null;
     try {
-        if ($isPremium) {
+        if ($isPremium || $isAdmin) {
             $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
             mysqli_stmt_execute($stmt);
         } else {
@@ -181,13 +181,13 @@ function db_get_lyrics(int $userId, bool $isPremium) : array
     return $lyrics;
 }
 
-function db_get_audios(int $userId, bool $isPremium) : array
+function db_get_audios(int $userId, bool $isPremium, bool $isAdmin) : array
 {
     global $conn;
     $audios = [];
     $stmt = null;
     try {
-        if ($isPremium) {
+        if ($isPremium || $isAdmin) {
             $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
             mysqli_stmt_execute($stmt);
         } else {
