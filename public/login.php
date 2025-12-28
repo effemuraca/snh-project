@@ -90,6 +90,18 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
             }
             
             return 'Invalid credentials or too many failed attempts.';
+        } else {
+            if(!db_delete_failed_login($user['id'])) {
+                security_log('info', 'No failed logins found.', [
+                    'user_id' => $user['id'],
+                    '$email' => $email,
+                ]);
+            } else {
+                security_log('info', 'User\'s failed logins deleted.', [
+                    'user_id' => $user['id'],
+                    'email' => $email,
+                ]);
+            }
         }
 
         return array_intersect_key($user, array_flip($allowedFields));
