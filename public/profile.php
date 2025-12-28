@@ -152,7 +152,6 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
             ]);
 
             if (in_array("password = ?", $updates)) {
-                if($updates)
                 $token = db_create_verification_token($user['id']);
                 if (!$token) {
                     security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
@@ -164,11 +163,24 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                         'user_id' => $user['id'],
                         'email' => $user['email'],
                     ]);
+                } else {
+                    security_log('info', 'Password change notification email sent.', [
+                        'user_id' => $user['id'],
+                        'email' => $user['email'],
+                    ]);
                 }
-                security_log('info', 'Password change notification email sent.', [
-                    'user_id' => $user['id'],
-                    'email' => $user['email'],
-                ]);
+
+                if(!db_delete_failed_pwd_change($user['id'])) {
+                    security_log('info', 'No failed password changes found.', [
+                        'user_id' => $user['id'],
+                        '$email' => $email,
+                    ]);
+                } else {
+                    security_log('info', 'User\'s failed password changes deleted.', [
+                        'user_id' => $user['id'],
+                        'email' => $email,
+                    ]);
+                }
             }
         } catch (Exception $e) {
             security_log('error', 'Unhandled exception.', [

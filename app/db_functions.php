@@ -415,6 +415,54 @@ function db_lock_user_pwd(int $userId, string $lockUntil) : bool
     return false;
 }
 
+function db_delete_failed_pwd_change(int $userId) : bool
+{
+    global $conn;
+    $stmt = null;
+
+    try {
+        $stmt = mysqli_prepare($conn, "DELETE FROM failed_password_change WHERE user_id = ?");
+        mysqli_stmt_bind_param($stmt, 'i', $userId);
+        mysqli_stmt_execute($stmt);
+        return mysqli_stmt_affected_rows($stmt) > 0;
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error deleting user failed password changes.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
+    // Should not reach here
+    return false;
+}
+
+function db_delete_failed_login(int $userId) : bool
+{
+    global $conn;
+    $stmt = null;
+
+    try {
+        $stmt = mysqli_prepare($conn, "DELETE FROM failed_login WHERE user_id = ?");
+        mysqli_stmt_bind_param($stmt, 'i', $userId);
+        mysqli_stmt_execute($stmt);
+        return mysqli_stmt_affected_rows($stmt) > 0;
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error deleting user failed logins.', [
+            'user_id' => $userId,
+        ]);
+        throw new Exception('Database error');
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
+    // Should not reach here
+    return false;
+}
+
 function db_record_failed_login(int $userId) : bool
 {
     global $conn;
