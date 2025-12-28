@@ -407,4 +407,21 @@ function validate_uploaded_file(array $file, array $allowedExtensions, array $al
 
     return null;
 }
+
+function sanitize_filename_for_download(string $str) : string {
+    // Remove control characters and newlines to prevent header injection
+    $str = preg_replace('/[\x00-\x1F\x7F]/', '', $str);
+    
+    // Replace reserved filesystem characters (< > : " / \ | ? *) with underscores
+    $str = preg_replace('/[<>:"\/\\\\|?*]/', '_', $str);
+    
+    // Trim leading/trailing dots and spaces (Windows compatibility)
+    $str = trim($str, " .");
+    
+    // If the result is empty, return a safe fallback filename
+    if (empty($str)) {
+        return 'audio_track';
+    }
+    return $str;
+}
 ?>

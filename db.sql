@@ -37,7 +37,6 @@ CREATE TABLE IF NOT EXISTS audios (
     user_id INT NOT NULL,
     author VARCHAR(255) NOT NULL,
     title VARCHAR(255) NOT NULL,
-    file_name VARCHAR(255) NOT NULL,
     is_premium TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE KEY unique_audios_title_author (title, author),

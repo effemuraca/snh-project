@@ -604,15 +604,19 @@ function db_update_user_password(int $userId, string $hashedPassword) : bool
     return false;
 }
 
-function db_insert_audio(int $userId, string $author, string $title, string $fileName, int $isPremium) : bool
+function db_insert_audio(int $userId, string $author, string $title, int $isPremium) : int
 {
     global $conn;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, file_name, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
-        mysqli_stmt_bind_param($stmt, 'isssi', $userId, $author, $title, $fileName, $isPremium);
+        $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, is_premium, created_at) VALUES (?, ?, ?, ?, NOW())');
+        mysqli_stmt_bind_param($stmt, 'issi', $userId, $author, $title, $isPremium);
         mysqli_stmt_execute($stmt);
-        return (mysqli_stmt_affected_rows($stmt) > 0);
+
+        if (mysqli_stmt_affected_rows($stmt) > 0) {
+            return mysqli_insert_id($conn);
+        }
+        return 0;
     } catch (mysqli_sql_exception $e) {
         if ($e->getCode() === 1062) {
             // Duplicate title+author
@@ -629,6 +633,29 @@ function db_insert_audio(int $userId, string $author, string $title, string $fil
     }
     // Should not reach here
     return false;
+}
+
+function db_delete_audio(int $audioId) : bool
+{
+    global $conn;
+    $stmt = null;
+    try {
+        $stmt = mysqli_prepare($conn, 'DELETE FROM audios WHERE id = ?');
+        mysqli_stmt_bind_param($stmt, 'i', $audioId);
+        mysqli_stmt_execute($stmt);
+        
+        return (mysqli_stmt_affected_rows($stmt) > 0);
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error deleting audio record.', [
+            'audio_id' => $audioId,
+            'error' => $e->getMessage()
+        ]);
+        return false;
+    } finally {
+        if ($stmt) {
+            mysqli_stmt_close($stmt);
+        }
+    }
 }
 
 function db_insert_lyric(int $userId, string $author, string $title, string $content, int $isPremium) : bool

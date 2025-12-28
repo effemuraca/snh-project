@@ -6,7 +6,6 @@ function evaluate_request() : string
 {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
-    $rawAuthor = $_POST['author'] ?? '';
     $rawTitle = $_POST['title'] ?? '';
     $title = sanitize_string($rawTitle, 'title');
     $author = $user['username'];
@@ -22,40 +21,48 @@ function evaluate_request() : string
     }
 
     if (!is_dir(UPLOAD_DIR)) {
-        mkdir(UPLOAD_DIR, 0777, true);
-    }
-    $originalName = basename($_FILES['audio']['name']);
-    $fileName = time() . '_' . $originalName;
-    $destination = UPLOAD_DIR . $fileName;
-    
-    try {
-        if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
-            return 'Failed to upload audio file.';
-        } 
-        
-        try {
-            db_insert_audio($user['id'], $author, $title, $fileName, $isPremium);
-        } catch (Exception $e) {
-            if (file_exists($destination)) {
-                unlink($destination);
-            }
-            if ($e->getMessage() === 'duplicate') {
-                return 'You already uploaded an audio with this title.';
-            }
-            throw $e;
+        if (!mkdir(UPLOAD_DIR, 0777, true)) {
+             return 'Server configuration error: cannot create upload directory.';
         }
-        security_log('info', 'Audio upload recorded.', [
-            'user_id' => $user['id'],
-            'author' => $author,
-            'title' => $title,
-            'file' => $fileName,
-        ]);
-        redirect_to('dashboard.php');
+    }
+
+    $newAudioId = 0;
+    try {
+        $newAudioId = db_insert_audio($user['id'], $author, $title, $isPremium);
+        if ($newAudioId === 0) {
+             throw new Exception('Insert failed without error');
+        }
     } catch (Exception $e) {
-        security_log('error', 'Database error during audio upload.', ['user_id' => $user['id']]);
+        if ($e->getMessage() === 'duplicate') {
+            return 'You already uploaded an audio with this title.';
+        }
+        security_log('error', 'Database error during audio upload pre-move.', ['user_id' => $user['id']]);
         return 'Failed to save audio info. Please try again.';
     }
-    return '';
+
+    $destination = UPLOAD_DIR . $newAudioId . '.mp3';
+
+    if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
+        // Rollback DB entry
+        $deleted = db_delete_audio($newAudioId);
+        security_log('error', 'File move failed. Rollback executed.', [
+            'user_id' => $user['id'], 
+            'audio_id' => $newAudioId,
+            'rollback_success' => $deleted ? 'yes' : 'no'
+        ]);
+        return 'Failed to save audio file to disk.';
+    }
+
+    security_log('info', 'Audio upload recorded.', [
+        'user_id' => $user['id'],
+        'author' => $author,
+        'title' => $title,
+        'file_id' => $newAudioId,
+    ]);
+    
+    redirect_to('dashboard.php');
+    return ''; 
+
 }
 
 $error = '';

@@ -31,52 +31,38 @@ function process_download() {
             ]);
             redirect_to('error.php');
         }
-        $storedFilename = $audio['filename'] ?? $audio['file_name'];
-        $targetPath = UPLOAD_DIR . $storedFilename;
-        
-        // FIX: Prevent Path Traversal
-        $realPath = realpath($targetPath);
-        $baseDir = realpath(UPLOAD_DIR);
-        
-        if ($realPath === false || strpos($realPath, $baseDir) !== 0) {
-             security_log('warning', 'Path traversal attempt blocked.', [
-                'user_id' => $user['id'],
-                'requested_file' => $storedFilename,
-                'resolved_path' => $realPath,
-            ]);
-            redirect_to('error.php');
-        }
+
+        $physicalPath = UPLOAD_DIR . $audio['id'] . '.mp3';
+        $realPath = realpath($physicalPath);
 
         if (!file_exists($realPath)) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             security_log('warning', 'Download requested but file missing on disk.', [
                 'user_id' => $user['id'],
                 'audio_id' => $audio['id'],
-                'file_path' => $realPath,
-                'requested_file' => $storedFilename,
+                'expected_path' => $physicalPath
             ]);
             redirect_to('error.php');
         }
+        
+        $safeAuthor = sanitize_filename_for_download($audio['author'] ?? $audio['username']);
+        $safeTitle = sanitize_filename_for_download($audio['title']);
+        $downloadFilename = "{$safeAuthor}_{$safeTitle}.mp3";
+
         security_log('info', 'Audio download served.', [
             'user_id' => $user['id'],
             'audio_id' => $audio['id'],
-            'title' => $audio['title'] ?? 'unknown',
+            'served_as' => $downloadFilename,
         ]);
-        // Determine a user-friendly filename for download
-        $downloadName = basename($realPath);
-        if (preg_match('/^[0-9]+_(.+)$/u', $downloadName, $m)) {
-            $downloadName = $m[1];
-        }
-        
+
         header('Content-Type: audio/mpeg');
         header('Content-Length: ' . filesize($realPath));
-        header('Content-Disposition: attachment; filename="' . $downloadName . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName));
+        header('Content-Disposition: attachment; filename="' . $downloadFilename . '"; filename*=UTF-8\'\'' . rawurlencode($downloadFilename));
         readfile($realPath);
         exit;
     } catch (Exception $e) {
         security_log('error', 'Unhandled error during audio download.', [
             'user_id' => $user['id'],
-            'audio_id' => $id,
             'error' => $e->getMessage(),
         ]);
         redirect_to('error.php');
