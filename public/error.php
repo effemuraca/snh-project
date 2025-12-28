@@ -8,7 +8,7 @@ $hideNav = true;
 include __DIR__ . '/../partials/head.php';
 ?>
 
-<main class="auth-shell">
+<main class="error-center">
     <div class="auth-card">
         <h1>An error occurred</h1>
         <p>Something went wrong. Please try again later.</p>
