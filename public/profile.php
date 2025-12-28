@@ -170,6 +170,10 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                     'email' => $user['email'],
                 ]);
             }
+
+            if (in_array("username = ?", $updates)) {
+                $_SESSION['user']['username'] = $newUsername;
+            }
         } catch (Exception $e) {
             security_log('error', 'Unhandled exception.', [
                 'user_id' => $user['id'],
