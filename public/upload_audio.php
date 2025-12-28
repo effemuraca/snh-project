@@ -25,19 +25,20 @@ function evaluate_request() : string
         mkdir(UPLOAD_DIR, 0777, true);
     }
     $originalName = basename($_FILES['audio']['name']);
-    $safeName = preg_replace('/[^A-Za-z0-9._-]/', '_', $originalName);
-    $filename = time() . '_' . $safeName;
-    $destination = UPLOAD_DIR . $filename;
+    $fileName = time() . '_' . $originalName;
+    $destination = UPLOAD_DIR . $fileName;
     
     try {
         if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
             return 'Failed to upload audio file.';
         } 
         
-        $relativePath = UPLOAD_RELATIVE_PATH . $filename;
         try {
-            db_insert_audio($user['id'], $author, $title, $relativePath, $isPremium);
+            db_insert_audio($user['id'], $author, $title, $fileName, $isPremium);
         } catch (Exception $e) {
+            if (file_exists($destination)) {
+                unlink($destination);
+            }
             if ($e->getMessage() === 'duplicate') {
                 return 'You already uploaded an audio with this title.';
             }
@@ -47,7 +48,7 @@ function evaluate_request() : string
             'user_id' => $user['id'],
             'author' => $author,
             'title' => $title,
-            'file' => $filename,
+            'file' => $fileName,
         ]);
         redirect_to('dashboard.php');
     } catch (Exception $e) {
@@ -100,7 +101,7 @@ include __DIR__ . '/../partials/nav.php';
             <label>Title</label>
             <input type="text" name="title" pattern=".{1,150}" required>
             <label>Audio File (MP3)</label>
-            <input type="file" name="audio" accept="audio/mpeg">
+            <input type="file" name="audio" accept="audio/mpeg" required>
             <label class="checkbox">
                 <input type="checkbox" name="is_premium"> Premium content
             </label>

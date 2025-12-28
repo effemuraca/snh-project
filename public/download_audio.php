@@ -31,17 +31,18 @@ function process_download() {
             ]);
             redirect_to('error.php');
         }
-        $path = APP_ROOT . '/' . $audio['file_path'];
+        $storedFilename = $audio['filename'] ?? $audio['file_name'];
+        $targetPath = UPLOAD_DIR . $storedFilename;
         
         // FIX: Prevent Path Traversal
-        $realPath = realpath($path);
-        $baseDir = realpath(APP_ROOT . '/uploads/audio/');
+        $realPath = realpath($targetPath);
+        $baseDir = realpath(UPLOAD_DIR);
         
         if ($realPath === false || strpos($realPath, $baseDir) !== 0) {
              security_log('warning', 'Path traversal attempt blocked.', [
                 'user_id' => $user['id'],
-                'requested_path' => $path,
-                'resolved_path' => $realPath
+                'requested_file' => $storedFilename,
+                'resolved_path' => $realPath,
             ]);
             redirect_to('error.php');
         }
@@ -51,6 +52,8 @@ function process_download() {
             security_log('warning', 'Download requested but file missing on disk.', [
                 'user_id' => $user['id'],
                 'audio_id' => $audio['id'],
+                'file_path' => $realPath,
+                'requested_file' => $storedFilename,
             ]);
             redirect_to('error.php');
         }
@@ -59,9 +62,15 @@ function process_download() {
             'audio_id' => $audio['id'],
             'title' => $audio['title'] ?? 'unknown',
         ]);
+        // Determine a user-friendly filename for download
+        $downloadName = basename($realPath);
+        if (preg_match('/^[0-9]+_(.+)$/u', $downloadName, $m)) {
+            $downloadName = $m[1];
+        }
+        
         header('Content-Type: audio/mpeg');
         header('Content-Length: ' . filesize($realPath));
-        header('Content-Disposition: attachment; filename="' . basename($realPath) . '"');
+        header('Content-Disposition: attachment; filename="' . $downloadName . '"; filename*=UTF-8\'\'' . rawurlencode($downloadName));
         readfile($realPath);
         exit;
     } catch (Exception $e) {
