@@ -173,12 +173,12 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                 if(!db_delete_failed_pwd_change($user['id'])) {
                     security_log('info', 'No failed password changes found.', [
                         'user_id' => $user['id'],
-                        '$email' => $email,
+                        'email' => $user['email'],
                     ]);
                 } else {
                     security_log('info', 'User\'s failed password changes deleted.', [
                         'user_id' => $user['id'],
-                        'email' => $email,
+                        'email' => $user['email'],
                     ]);
                 }
             }
