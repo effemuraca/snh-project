@@ -50,11 +50,19 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
             }
 
             if (!empty($user['locked_pwd_until']) && strtotime($user['locked_pwd_until']) > time()) {
+                security_log('warning', 'Locked user on password change tried to change his password.', [
+                    'user_id' => $user['id'],
+                    'email' => $user['email'],
+                ]);
                 return 'Invalid credentials or too many failed attempts.';
             }
 
             // Check old password
             if (empty($user['password']) || !verify_password_secure($oldPassword, $user['password'])) {
+                security_log('warning', 'User failed to change his password: incorrect old password.', [
+                    'user_id' => $user['id'],
+                    'email' => $user['email'],
+                ]);
 
                 if (!db_record_failed_pwd_change($user['id'])) {
                     security_log('error', 'Could not insert user password change failed attempt.', [
@@ -84,6 +92,10 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                         ]);
                         return 'Invalid credentials or too many failed attempts.';
                     }
+                    security_log('warning', 'User password change locked for too many attempts.', [
+                        'user_id' => $user['id'],
+                        'email' => $user['email'],
+                    ]);
                     
                     $token = db_create_verification_token($user['id']);
                     if (!$token) {
@@ -138,6 +150,26 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                 'user_id' => $user['id'],
                 'email' => $user['email'],
             ]);
+
+            if (in_array("password = ?", $updates)) {
+                if($updates)
+                $token = db_create_verification_token($user['id']);
+                if (!$token) {
+                    security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
+                        'user_id' => $user['id'],
+                        'email' => $user['email'],
+                    ]);
+                } elseif (!send_email($user['email'], 'PwdChange', $token)) {
+                    security_log('error', 'Error during send email for password change notification.', [
+                        'user_id' => $user['id'],
+                        'email' => $user['email'],
+                    ]);
+                }
+                security_log('info', 'Password change notification email sent.', [
+                    'user_id' => $user['id'],
+                    'email' => $user['email'],
+                ]);
+            }
         } catch (Exception $e) {
             security_log('error', 'Unhandled exception.', [
                 'user_id' => $user['id'],
@@ -170,7 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             security_log('info', 'User changed his password.', ['user_id' => $user['id']]);
         } else {
             $error = $result;
-            security_log('warning', 'Failed password change attempt.', ['user_id' => $user['id']]);
+            security_log('warning', 'Failed profile update.', ['user_id' => $user['id']]);
         }
     }
 }

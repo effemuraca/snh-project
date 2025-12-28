@@ -265,6 +265,10 @@ function send_email($email, $type, $token)
         $message = "We detected too many failed attempts to change your password.\n\n"
                  . "We have currently blocked your account for " . (LOCK_ACCOUNT_DURATION / 60) . " minutes.\n\n"
                  . "Please consider changing your password if it was not you.";
+    } elseif ($type === 'PwdChange') {
+        $subject = 'Password Change Notification';
+        $message = "Your password has been changed correctly.\n\n"
+                 . "If it was not you, reset your password as soon as possible.";
     } else {
         $subject = 'Security alert';    
         $message = "We detected potentially suspicious activity with your account. Please change your password immediately.";

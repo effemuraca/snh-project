@@ -36,6 +36,11 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
 
         if (empty($user['password']) || !verify_password_secure($password, $user['password'])) {
 
+            security_log('warning', 'User failed to login due to incorrect password.', [
+                'user_id' => $user['id'],
+                'email' => $email,
+            ]);
+
             if (!db_record_failed_login($user['id'])) {
                 security_log('error', 'Could not insert user login failed attempt.', [
                         'user_id' => $user['id'],
@@ -78,6 +83,10 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
                         'email' => $email,
                     ]);
                 }
+                security_log('info', 'Email for login lock sent.', [
+                    'user_id' => $user['id'],
+                    'email' => $email,
+                ]);
             }
             
             return 'Invalid credentials or too many failed attempts.';
