@@ -23,7 +23,7 @@ function process_download() {
             ]);
             redirect_to('error.php');
         }
-        if ((int)$audio['is_premium'] === 1 && (int)$user['is_premium'] !== 1 && (int)$audio['user_id'] !== (int)$user['id']) {
+        if (!$user['is_admin'] && ($audio['is_premium'] && !$user['is_premium']) && $audio['user_id'] !== $user['id']) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             security_log('warning', 'Blocked unauthorized premium audio download.', [
                 'user_id' => $user['id'],

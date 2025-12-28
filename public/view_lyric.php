@@ -7,6 +7,9 @@ function get_lyric_data() {
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $id = sanitize_int_id($_GET['id'] ?? null);
     if (!$id) {
+        security_log('warning', 'View attempt with invalid lyric id.', [
+            'user_id' => $user['id'],
+        ]);
         redirect_to('error.php');
     }
     try {
@@ -14,10 +17,18 @@ function get_lyric_data() {
 
         if (!$lyric) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
+            security_log('warning', 'View attempt for missing lyric record.', [
+                'user_id' => $user['id'],
+                'lyric_id' => $id,
+            ]);
             redirect_to('error.php');
         }
-        if ((int)$lyric['is_premium'] === 1 && (int)$user['is_premium'] !== 1 && (int)$lyric['user_id'] !== (int)$user['id']) {
+        if (!$user['is_admin'] && ($lyric['is_premium'] && !$user['is_premium']) && $lyric['user_id'] !== $user['id']) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
+            security_log('warning', 'Blocked unauthorized premium lyric access.', [
+                'user_id' => $user['id'],
+                'lyric_id' => $lyric['id'],
+            ]);
             redirect_to('error.php');
         }
         return $lyric;
