@@ -14,7 +14,6 @@ include __DIR__ . '/../partials/head.php';
         <p>Something went wrong. Please try again later.</p>
         <div class="auth-links">
             <a href="dashboard.php">Go to dashboard</a>
-            <a href="login.php">Back to login</a>
         </div>
     </div>
 </main>
