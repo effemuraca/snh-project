@@ -22,7 +22,10 @@ function evaluate_request() : string
 
     if (!is_dir(UPLOAD_DIR)) {
         if (!mkdir(UPLOAD_DIR, 0777, true)) {
-             return 'Server configuration error: cannot create upload directory.';
+            security_log('error', 'Failed to create upload directory.', [
+                'upload_dir' => UPLOAD_DIR,
+            ]);
+            return 'An error occurred. Please try again later.';
         }
     }
 
@@ -30,14 +33,13 @@ function evaluate_request() : string
     try {
         $newAudioId = db_insert_audio($user['id'], $author, $title, $isPremium);
         if ($newAudioId === 0) {
-             throw new Exception('Insert failed without error');
+            throw new Exception('Insert failed without error');
         }
     } catch (Exception $e) {
         if ($e->getMessage() === 'duplicate') {
             return 'You already uploaded an audio with this title.';
         }
-        security_log('error', 'Database error during audio upload pre-move.', ['user_id' => $user['id']]);
-        return 'Failed to save audio info. Please try again.';
+        return 'An error occurred. Please try again later.';
     }
 
     $destination = UPLOAD_DIR . $newAudioId . '.mp3';
@@ -50,7 +52,7 @@ function evaluate_request() : string
             'audio_id' => $newAudioId,
             'rollback_success' => $deleted ? 'yes' : 'no'
         ]);
-        return 'Failed to save audio file to disk.';
+        return 'An error occurred. Please try again later.';
     }
 
     security_log('info', 'Audio upload recorded.', [
@@ -61,8 +63,7 @@ function evaluate_request() : string
     ]);
     
     redirect_to('dashboard.php');
-    return ''; 
-
+    return '';
 }
 
 $error = '';

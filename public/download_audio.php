@@ -21,7 +21,7 @@ function process_download() {
                 'user_id' => $user['id'],
                 'audio_id' => $id,
             ]);
-            redirect_to('error.php');
+            throw new Exception('Audio not found.');
         }
         if (!$user['is_admin'] && ($audio['is_premium'] && !$user['is_premium']) && $audio['user_id'] !== $user['id']) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
@@ -29,7 +29,7 @@ function process_download() {
                 'user_id' => $user['id'],
                 'audio_id' => $audio['id'],
             ]);
-            redirect_to('error.php');
+            throw new Exception('Unauthorized access to premium audio.');
         }
 
         $physicalPath = UPLOAD_DIR . $audio['id'] . '.mp3';
@@ -37,12 +37,12 @@ function process_download() {
 
         if (!file_exists($realPath)) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
-            security_log('warning', 'Download requested but file missing on disk.', [
+            security_log('error', 'Download requested for existing audio but file missing on disk.', [
                 'user_id' => $user['id'],
                 'audio_id' => $audio['id'],
                 'expected_path' => $physicalPath
             ]);
-            redirect_to('error.php');
+            throw new Exception('Audio file missing.');
         }
         
         $safeAuthor = sanitize_filename_for_download($audio['author'] ?? $audio['username']);
@@ -61,10 +61,6 @@ function process_download() {
         readfile($realPath);
         exit;
     } catch (Exception $e) {
-        security_log('error', 'Unhandled error during audio download.', [
-            'user_id' => $user['id'],
-            'error' => $e->getMessage(),
-        ]);
         redirect_to('error.php');
     }
 }
