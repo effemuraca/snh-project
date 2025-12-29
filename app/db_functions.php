@@ -156,10 +156,10 @@ function db_get_lyrics(int $userId, bool $isPremium, bool $isAdmin) : array
     $stmt = null;
     try {
         if ($isPremium || $isAdmin) {
-            $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
+            $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username AS author FROM lyrics JOIN users ON lyrics.user_id = users.id ORDER BY lyrics.created_at DESC');
             mysqli_stmt_execute($stmt);
         } else {
-            $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
+            $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username AS author FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE (lyrics.is_premium = 0 OR lyrics.user_id = ?) ORDER BY lyrics.created_at DESC');
             mysqli_stmt_bind_param($stmt, 'i', $userId);
             mysqli_stmt_execute($stmt);
         }
@@ -188,10 +188,10 @@ function db_get_audios(int $userId, bool $isPremium, bool $isAdmin) : array
     $stmt = null;
     try {
         if ($isPremium || $isAdmin) {
-            $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
+            $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username AS author FROM audios JOIN users ON audios.user_id = users.id ORDER BY audios.created_at DESC');
             mysqli_stmt_execute($stmt);
         } else {
-            $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
+            $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username AS author FROM audios JOIN users ON audios.user_id = users.id WHERE (audios.is_premium = 0 OR audios.user_id = ?) ORDER BY audios.created_at DESC');
             mysqli_stmt_bind_param($stmt, 'i', $userId);
             mysqli_stmt_execute($stmt);
         }
@@ -265,13 +265,13 @@ function db_get_user_audios(int $userId) : array
     return $userAudios;
 }
 
-function db_get_audio_with_user(int $audioId) : array
+function db_get_audio_with_author(int $audioId) : array
 {
     global $conn;
     $stmt = null;
     $audio = [];
     try {
-        $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username FROM audios JOIN users ON audios.user_id = users.id WHERE audios.id = ? LIMIT 1');
+        $stmt = mysqli_prepare($conn, 'SELECT audios.*, users.username AS author FROM audios JOIN users ON audios.user_id = users.id WHERE audios.id = ? LIMIT 1');
         mysqli_stmt_bind_param($stmt, 'i', $audioId);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
@@ -279,7 +279,7 @@ function db_get_audio_with_user(int $audioId) : array
             $audio = mysqli_fetch_assoc($result);
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error fetching audio with user.', [
+        security_log('error', 'Database error fetching audio with author.', [
             'audio_id' => $audioId
         ]);
         throw new Exception('Database error');
@@ -604,13 +604,13 @@ function db_update_user_password(int $userId, string $hashedPassword) : bool
     return false;
 }
 
-function db_insert_audio(int $userId, string $author, string $title, int $isPremium) : int
+function db_insert_audio(int $userId, string $title, int $isPremium) : int
 {
     global $conn;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, author, title, is_premium, created_at) VALUES (?, ?, ?, ?, NOW())');
-        mysqli_stmt_bind_param($stmt, 'issi', $userId, $author, $title, $isPremium);
+        $stmt = mysqli_prepare($conn, 'INSERT INTO audios (user_id, title, is_premium, created_at) VALUES (?, ?, ?, NOW())');
+        mysqli_stmt_bind_param($stmt, 'isi', $userId, $title, $isPremium);
         mysqli_stmt_execute($stmt);
         return mysqli_insert_id($conn);
     } catch (mysqli_sql_exception $e) {
@@ -655,13 +655,13 @@ function db_delete_audio(int $audioId) : bool
     return false;
 }
 
-function db_insert_lyric(int $userId, string $author, string $title, string $content, int $isPremium) : bool
+function db_insert_lyric(int $userId, string $title, string $content, int $isPremium) : bool
 {
     global $conn;
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, author, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
-        mysqli_stmt_bind_param($stmt, 'isssi', $userId, $author, $title, $content, $isPremium);
+        $stmt = mysqli_prepare($conn, 'INSERT INTO lyrics (user_id, title, content, is_premium, created_at) VALUES (?, ?, ?, ?, NOW())');
+        mysqli_stmt_bind_param($stmt, 'issi', $userId, $title, $content, $isPremium);
         mysqli_stmt_execute($stmt);
         return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
@@ -731,13 +731,13 @@ function db_verify_user(int $userId) : bool
     return false;
 }
 
-function db_get_lyric_with_user(int $lyricId) : array
+function db_get_lyric_with_author(int $lyricId) : array
 {
     global $conn;
     $stmt = null;
     $lyric = [];
     try {
-        $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE lyrics.id = ? LIMIT 1');
+        $stmt = mysqli_prepare($conn, 'SELECT lyrics.*, users.username AS author FROM lyrics JOIN users ON lyrics.user_id = users.id WHERE lyrics.id = ? LIMIT 1');
         mysqli_stmt_bind_param($stmt, 'i', $lyricId);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
@@ -745,7 +745,7 @@ function db_get_lyric_with_user(int $lyricId) : array
             $lyric = mysqli_fetch_assoc($result);
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error fetching lyric with user.', [
+        security_log('error', 'Database error fetching lyric with author.', [
             'lyric_id' => $lyricId
         ]);
         throw new Exception('Database error');

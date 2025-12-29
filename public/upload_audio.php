@@ -8,7 +8,6 @@ function evaluate_request() : string
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $rawTitle = $_POST['title'] ?? '';
     $title = sanitize_string($rawTitle, 'title');
-    $author = $user['username'];
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
     if (!$title) {
@@ -31,7 +30,7 @@ function evaluate_request() : string
 
     $newAudioId = 0;
     try {
-        $newAudioId = db_insert_audio($user['id'], $author, $title, $isPremium);
+        $newAudioId = db_insert_audio($user['id'], $title, $isPremium);
         if ($newAudioId === 0) {
             throw new Exception('Insert failed without error');
         }
@@ -57,7 +56,6 @@ function evaluate_request() : string
 
     security_log('info', 'Audio upload recorded.', [
         'user_id' => $user['id'],
-        'author' => $author,
         'title' => $title,
         'file_id' => $newAudioId,
     ]);

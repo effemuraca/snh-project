@@ -13,7 +13,7 @@ function get_lyric_data() {
         redirect_to('error.php');
     }
     try {
-        $lyric = db_get_lyric_with_user($id);
+        $lyric = db_get_lyric_with_author($id);
 
         if (!$lyric) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
@@ -45,7 +45,6 @@ function get_lyric_data() {
 $lyric = get_lyric_data();
 $safeTitle = htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8');
 $safeAuthor = htmlspecialchars($lyric['author'] ?? '', ENT_QUOTES, 'UTF-8');
-$safeUsername = htmlspecialchars($lyric['username'] ?? '', ENT_QUOTES, 'UTF-8');
 $safeContent = nl2br(htmlspecialchars($lyric['content'] ?? '', ENT_QUOTES, 'UTF-8'));
 $pageTitle = $safeTitle;
 
@@ -56,7 +55,7 @@ include __DIR__ . '/../partials/nav.php';
 <main class="layout narrow">
     <section class="panel">
         <h1><?php echo $safeTitle; ?></h1>
-        <p class="meta">Author: <?php echo $safeAuthor; ?> &middot; Uploaded by <?php echo $safeUsername; ?></p>
+        <p class="meta">Author: <?php echo $safeAuthor; ?></p>
         <?php if ($lyric['is_premium']): ?><p class="tag">Premium</p><?php endif; ?>
         <pre class="lyrics-block"><?php echo $safeContent; ?></pre>
     </section>

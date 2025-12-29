@@ -14,7 +14,7 @@ function process_download() {
     }
 
     try {
-        $audio = db_get_audio_with_user($id);
+        $audio = db_get_audio_with_author($id);
 
         if (!$audio) {
             security_log('warning', 'Download attempt for missing audio record.', [
@@ -45,7 +45,7 @@ function process_download() {
             throw new Exception('Audio file missing.');
         }
         
-        $safeAuthor = sanitize_filename_for_download($audio['author'] ?? $audio['username']);
+        $safeAuthor = sanitize_filename_for_download($audio['author']);
         $safeTitle = sanitize_filename_for_download($audio['title']);
         $downloadFilename = "{$safeAuthor}_{$safeTitle}.mp3";
 

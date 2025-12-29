@@ -32,7 +32,7 @@ include __DIR__ . '/../partials/nav.php';
                 <li>
                     <div>
                         <strong><?php echo htmlspecialchars($row['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
-                        <span>by <?php echo htmlspecialchars($row['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</span>
+                        <span>by <?php echo htmlspecialchars($row['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
                         <?php if ($row['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
                     <a href="view_lyric.php?id=<?php echo (int)($row['id'] ?? 0); ?>">View</a>
@@ -50,7 +50,7 @@ include __DIR__ . '/../partials/nav.php';
                 <li>
                     <div>
                         <strong><?php echo htmlspecialchars($row['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
-                        <span>by <?php echo htmlspecialchars($row['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?> (<?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?>)</span>
+                        <span>by <?php echo htmlspecialchars($row['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
                         <?php if ($row['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
                     <a href="download_audio.php?id=<?php echo (int)($row['id'] ?? 0); ?>">Download</a>

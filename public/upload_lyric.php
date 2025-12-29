@@ -11,7 +11,6 @@ function evaluate_request() : string
     $rawContent = $_POST['content'] ?? '';
     $title = sanitize_string($rawTitle, 'title');
     $content = sanitize_string($rawContent, 'content');
-    $author = $user['username'];
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
     if (!$title) {
@@ -22,7 +21,7 @@ function evaluate_request() : string
 
     try {
         try {
-            db_insert_lyric($user['id'], $author, $title, $content, $isPremium);
+            db_insert_lyric($user['id'], $title, $content, $isPremium);
         } catch (Exception $e) {
             if ($e->getMessage() === 'duplicate') {
                 return 'You already uploaded lyrics with this title.';
@@ -31,7 +30,6 @@ function evaluate_request() : string
         }
         security_log('info', 'Lyric upload recorded.', [
             'user_id' => $user['id'],
-            'author' => $author,
             'title' => $title,
         ]);
         redirect_to('dashboard.php');

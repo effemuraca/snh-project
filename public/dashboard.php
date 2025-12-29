@@ -35,7 +35,7 @@ include __DIR__ . '/../partials/nav.php';
                 <li>
                     <div>
                         <strong><?php echo htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
-                        <span>by <?php echo htmlspecialchars($lyric['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
+                        <span>by <?php echo htmlspecialchars($user['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
                         <?php if ($lyric['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
                     <a href="view_lyric.php?id=<?php echo (int)($lyric['id'] ?? 0); ?>">View</a>
@@ -56,7 +56,7 @@ include __DIR__ . '/../partials/nav.php';
                 <li>
                     <div>
                         <strong><?php echo htmlspecialchars($audio['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
-                        <span>by <?php echo htmlspecialchars($audio['author'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
+                        <span>by <?php echo htmlspecialchars($user['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
                         <?php if ($audio['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
                     <a href="download_audio.php?id=<?php echo (int)($audio['id'] ?? 0); ?>">Download</a>

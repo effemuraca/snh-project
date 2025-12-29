@@ -17,7 +17,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE EVENT IF NOT EXISTS unverified_users_cleaner
-ON SCHEDULE EVERY 1 DAY
+ON SCHEDULE EVERY 10 MINUTE
 STARTS CURRENT_TIMESTAMP
 DO
     DELETE FROM users WHERE is_verified = 0 AND created_at < NOW() - INTERVAL 10 MINUTE;
@@ -25,23 +25,21 @@ DO
 CREATE TABLE IF NOT EXISTS lyrics (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
-    author VARCHAR(255) NOT NULL,
     title VARCHAR(255) NOT NULL,
     content TEXT NOT NULL,
     is_premium TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY unique_lyrics_title_author (title, author),
+    UNIQUE KEY unique_lyrics_author_title (user_id, title),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS audios (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,
-    author VARCHAR(255) NOT NULL,
     title VARCHAR(255) NOT NULL,
     is_premium TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY unique_audios_title_author (title, author),
+    UNIQUE KEY unique_audios_author_title (user_id, title),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
