@@ -19,6 +19,12 @@ function evaluate_request() : string
                 'email' => $email,
             ]);
             return 'Reset link sent to ' . htmlspecialchars($email, ENT_QUOTES, 'UTF-8') . '.';
+        } else if (!$user['is_verified']) {
+            security_log('notice', 'Password reset requested for unverified account.', [
+                'user_id' => $user['id'],
+                'email' => $email,
+            ]);
+            return 'Reset link sent to ' . htmlspecialchars($email, ENT_QUOTES, 'UTF-8') . '.';
         }
 
         $token = db_create_verification_token($user['id']);
