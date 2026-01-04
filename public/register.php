@@ -131,7 +131,7 @@ include __DIR__ . '/../partials/head.php';
         <form method="POST" class="auth-form" id="registerForm">
             <label>Username</label>
             <p class="form-hint"> Must be between 3 and 32 characters, included.</p>
-            <input type="text" name="username" pattern=".{3,32}" required>
+            <input type="text" name="username" pattern=".{3,32}" title="Username must be between 3 and 32 characters." required>
             <label>Email</label>
             <input type="email" name="email" required>
             <label>Password</label>

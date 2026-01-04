@@ -81,9 +81,9 @@ include __DIR__ . '/../partials/nav.php';
         <form method="POST" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
             <label>Title</label>
-            <input type="text" name="title" pattern=".{1,150}" required>
+            <input type="text" name="title" pattern=".{1,150}" title="Title must be between 1 and 150 characters." required>
             <label>Lyrics</label>
-            <textarea name="content" pattern=".{1,20000}" rows="10" required></textarea>
+            <textarea name="content" pattern=".{1,20000}" title="Lyrics must be between 1 and 20000 characters." rows="10" required></textarea>
             <label class="checkbox">
                 <input type="checkbox" name="is_premium"> Premium content
             </label>

@@ -105,7 +105,7 @@ include __DIR__ . '/../partials/nav.php';
         <form method="POST" enctype="multipart/form-data" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
             <label>Title</label>
-            <input type="text" name="title" pattern=".{1,150}" required>
+            <input type="text" name="title" pattern=".{1,150}" title="Title must be between 1 and 150 characters." required>
             <label>Audio File (MP3)</label>
             <input type="file" name="audio" accept="audio/mpeg" required>
             <label class="checkbox">

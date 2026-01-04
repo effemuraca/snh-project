@@ -323,7 +323,6 @@ function sanitize_string($value, $type)
         'username' => ['min' => 3, 'max' => 32],
         'password' => ['min' => 10, 'max' => 64],
         'title' => ['min' => 1, 'max' => 150],
-        'author' => ['min' => 1, 'max' => 150],
         'content' => ['min' => 1, 'max' => 20000],
     ];
 

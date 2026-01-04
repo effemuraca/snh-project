@@ -51,7 +51,7 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
 
             $failed_attempts = db_count_failed_logins($user['id'], FAILED_ATTEMPTS_WINDOW);
 
-            if(!is_int($failed_attempts) || $failed_attempts < 0) {
+            if (!is_int($failed_attempts) || $failed_attempts < 0) {
                 security_log('error', 'Could not retrieve user login failed attempts.', [
                         'user_id' => $user['id'],
                         'email' => $email,
@@ -91,7 +91,7 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
             
             return 'Invalid credentials or too many failed attempts.';
         } else {
-            if(!db_delete_failed_login($user['id'])) {
+            if (!db_delete_failed_login($user['id'])) {
                 security_log('info', 'No failed logins found.', [
                     'user_id' => $user['id'],
                     '$email' => $email,
