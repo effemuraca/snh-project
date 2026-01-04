@@ -233,6 +233,16 @@ include __DIR__ . '/../partials/nav.php';
         <div class="panel-head">
             <h2>My Profile</h2>
         </div>
+
+        <?php if (!empty($user['is_admin'])): ?>
+            <div class="profile-margin-bottom">
+                <p><strong>Admin Account</strong></p>
+            </div>
+        <?php elseif (!empty($user['is_premium'])): ?>
+            <div class="profile-margin-bottom">
+                <p><strong>Premium Account</strong></p>
+            </div>
+        <?php endif; ?>
         
         <?php if ($error): ?>
             <div class="alert error profile-alert-error"><?php echo htmlspecialchars($error); ?></div>
