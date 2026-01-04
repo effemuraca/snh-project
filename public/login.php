@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/bootstrap.php';
 require_no_login();
 
 function authenticate(string $rawEmail, string $rawPassword): array|string {
@@ -152,9 +152,9 @@ include __DIR__ . '/../partials/head.php';
         <?php endif; ?>
         <form method="POST" class="auth-form">
             <label>Email</label>
-            <input type="email" name="email" required>
+            <input type="email" name="email" title="Enter your email address" required>
             <label>Password</label>
-            <input type="password" name="password" required>
+            <input type="password" name="password" title="Enter your password" required>
             <button type="submit">Login</button>
         </form>
         <div class="auth-links">

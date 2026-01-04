@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/bootstrap.php';
 require_no_login();
 
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)

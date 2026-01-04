@@ -5,7 +5,7 @@ use Monolog\Processor\WebProcessor;
 
 // FIX: display_errors to 0 to avoid leaking sensitive info
 ini_set('display_errors', '0');
-require __DIR__ . '/config.php';
+require_once __DIR__ . '/config.php';
 
 // FIX: block XSS with Content-Security-Policy header
 header("Content-Security-Policy: script-src 'self'");

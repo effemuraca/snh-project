@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/bootstrap.php';
 $user = require_login();
 
 // FIX: added secure_session_destroy to log out any existing sessions
