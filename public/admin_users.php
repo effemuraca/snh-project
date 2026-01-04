@@ -108,13 +108,13 @@ include __DIR__ . '/../partials/nav.php';
                         <tr>
                             <td><?php echo htmlspecialchars($row['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
                             <td><?php echo htmlspecialchars($row['email'] ?? '', ENT_QUOTES, 'UTF-8'); ?></td>
-                            <td><?php echo !empty($row['is_premium']) ? 'Yes' : 'No'; ?></td>
+                            <td><?php echo !empty($row['is_admin']) ? '-' : (!empty($row['is_premium']) ? 'Yes' : 'No'); ?></td>
                             <td><?php echo !empty($row['is_admin']) ? 'Yes' : 'No'; ?></td>
                             <td class="table-actions">
                                 <form method="POST">
                                     <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
                                     <input type="hidden" name="user_id" value="<?php echo (int)($row['id'] ?? 0); ?>">
-                                    <button type="submit" name="toggle_premium">Toggle Premium</button>
+                                    <button type="submit" name="toggle_premium" <?php echo !empty($row['is_admin']) ? 'disabled' : ''; ?>>Toggle Premium</button>
                                 </form>
                                 <form method="POST">
                                     <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
