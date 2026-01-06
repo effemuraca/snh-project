@@ -72,7 +72,7 @@ include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
 
-<main class="layout narrow">
+<main class="layout medium">
     <section class="panel">
         <h1>Upload Lyrics</h1>
         <?php if ($error): ?>

@@ -12,7 +12,7 @@
             <?php if ((int)$user['is_admin'] === 1): ?>
                 <a href="admin_users.php">Admin Panel</a>
             <?php endif; ?>
-            <a href="profile.php" class="profile-link">
+            <a href="profile.php" class="nav-link-icon">
                 <img src="assets/images/user.svg" alt="User profile" width="18" height="18">
                 <?php echo htmlspecialchars($user['username']); ?>
             </a>

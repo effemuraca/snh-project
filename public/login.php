@@ -15,7 +15,7 @@ function authenticate(string $rawEmail, string $rawPassword): array|string {
     ];
 
     if (empty($email) || !$password) {
-        return 'All fields are required.';
+        return 'Wrong format or missing fields.';
     }
 
     try {

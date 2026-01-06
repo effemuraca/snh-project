@@ -235,69 +235,43 @@ include __DIR__ . '/../partials/nav.php';
         </div>
 
         <?php if (!empty($user['is_admin'])): ?>
-            <div class="profile-margin-bottom">
+            <div class="mb-1">
                 <p><strong>Admin Account</strong></p>
             </div>
         <?php elseif (!empty($user['is_premium'])): ?>
-            <div class="profile-margin-bottom">
+            <div class="mb-1">
                 <p><strong>Premium Account</strong></p>
             </div>
         <?php endif; ?>
         
         <?php if ($error): ?>
-            <div class="alert error profile-alert-error"><?php echo htmlspecialchars($error); ?></div>
+            <div class="alert error"><?php echo htmlspecialchars($error); ?></div>
         <?php endif; ?>
         <?php if ($success): ?>
-            <div class="alert success profile-alert-success"><?php echo htmlspecialchars($success); ?></div>
+            <div class="alert success"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
 
-        <form action="profile.php" method="POST">
+        <form action="profile.php" method="POST" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
 
-            <div class="profile-margin-bottom">
-                <label for="email" class="profile-label">Email (Read-only)</label>
-                <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled class="profile-input">
-            </div>
+            <label for="email">Email (Read-only)</label>
+            <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled>
 
-            <div class="profile-margin-bottom">
-                <label for="username" class="profile-label">Username</label>
-                <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required class="profile-input">
-            </div>
+            <label for="username">Username</label>
+            <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required>
 
-            <div class="profile-margin-bottom-1-5">
-                <button type="button" id="toggle-password-btn" class="button outline profile-btn-outline">
-                        <img src="assets/images/lock.svg" alt="Change password" width="16" height="16" id="lock-icon">
-                        <img src="assets/images/cancel.svg" alt="Cancel" width="16" height="16" id="cancel-icon" class="profile-cancel-hidden">
-                    <span id="toggle-label">Change Password</span>
-                </button>
+            <label for="old_password">Current Password</label>
+            <input type="password" name="old_password" id="old_password" autocomplete="current-password">
 
-                <div id="password-fields" class="profile-password-fields">
-                    <div class="profile-margin-bottom">
-                        <label for="old_password" class="profile-label">Current Password</label>
-                        <input type="password" name="old_password" id="old_password" autocomplete="current-password" class="profile-input">
-                    </div>
+            <label for="password">New Password</label>
+            <input type="password" name="password" id="password" autocomplete="new-password">
 
-                    <div class="profile-margin-bottom">
-                        <label for="password" class="profile-label">New Password</label>
-                        <input type="password" name="password" id="password" autocomplete="new-password" class="profile-input">
-                    </div>
+            <label for="confirm_password">Confirm New Password</label>
+            <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password">
 
-                    <div class="profile-margin-bottom-0">
-                        <label for="confirm_password" class="profile-label">Confirm New Password</label>
-                        <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" class="profile-input">
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-actions profile-form-actions">
-                <button type="submit" class="button profile-btn-submit">
-                    Update Profile
-                </button>
-            </div>
+            <button type="submit">Update Profile</button>
         </form>
     </section>
 </main>
-
-<script src="assets/js/profile.js"></script>
 
 <?php include __DIR__ . '/../partials/footer.php'; ?>

@@ -7,7 +7,7 @@ document.addEventListener('DOMContentLoaded', function() {
         toggleBtn.classList.toggle('active');
         const isActive = toggleBtn.classList.contains('active');
 
-        passwordFields.style.display = isActive ? 'block' : 'none';
+        passwordFields.classList.toggle('is-visible', isActive);
         labelSpan.textContent = isActive ? 'Cancel Password Change' : 'Change Password';
         
         if (!isActive) {

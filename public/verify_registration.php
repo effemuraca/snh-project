@@ -72,10 +72,10 @@ include __DIR__ . '/../partials/head.php';
     <div class="auth-card">
         <h1>Registration status:</h1>
         <?php if ($error): ?>
-            <div class="error" style="color: var(--danger); margin-bottom: 1rem;"><?php echo htmlspecialchars($error); ?></div>
+            <div class="error status-message"><?php echo htmlspecialchars($error); ?></div>
         <?php endif; ?>
         <?php if ($success): ?>
-            <div class="success" style="color: var(--accent); margin-bottom: 1rem;"><?php echo htmlspecialchars($success); ?></div>
+            <div class="success status-message"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
     </div>
     <div class="auth-links">

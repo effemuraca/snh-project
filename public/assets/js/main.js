@@ -9,7 +9,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     setTimeout(function () {
         document.querySelectorAll('.flash').forEach(function (el) {
-            el.style.display = 'none';
+            el.classList.add('is-hidden');
         });
     }, 4000);
 });
