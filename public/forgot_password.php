@@ -3,13 +3,13 @@ require_once __DIR__ . '/../app/bootstrap.php';
 require_no_login();
 
 // FIX
-function evaluate_request() : string
+function evaluate_request() : array
 {
     global $conn;
 
     $email = trim($_POST['email'] ?? '');
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        return 'A valid email address is required.';
+        return ['type' => 'error', 'text' => 'A valid email address is required.'];
     }
 
     try {
@@ -18,13 +18,13 @@ function evaluate_request() : string
             security_log('notice', 'Password reset requested for unknown username.', [
                 'email' => $email,
             ]);
-            return 'Reset link sent to ' . htmlspecialchars($email, ENT_QUOTES, 'UTF-8') . '.';
+            return ['type' => 'info', 'text' => 'Reset link sent to ' . $email . '.'];
         } else if (!$user['is_verified']) {
             security_log('notice', 'Password reset requested for unverified account.', [
                 'user_id' => $user['id'],
                 'email' => $email,
             ]);
-            return 'Reset link sent to ' . htmlspecialchars($email, ENT_QUOTES, 'UTF-8') . '.';
+            return ['type' => 'info', 'text' => 'Reset link sent to ' . $email . '.'];
         }
 
         $token = db_create_verification_token($user['id']);
@@ -46,14 +46,14 @@ function evaluate_request() : string
             'user_id' => $user['id'],
             'email' => $email,
         ]);
-        return 'Reset link sent to ' . htmlspecialchars($user['email'], ENT_QUOTES, 'UTF-8') . '.';
+        return ['type' => 'success', 'text' => 'Reset link sent to ' . $user['email'] . '.'];
 
     } catch (Exception $e) {
-        return 'An error occurred. Please try again later.';
+        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
     }
 }
 
-$message = '';
+$message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $message = evaluate_request();
 }
@@ -68,9 +68,7 @@ include __DIR__ . '/../partials/head.php';
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Reset password</h1>
-        <?php if ($message): ?>
-            <p class="flash"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
-        <?php endif; ?>
+        <?php include __DIR__ . '/../partials/message.php'; ?>
         <form method="POST" class="auth-form">
             <label>Email</label>
             <input type="email" name="email" required>

@@ -1,15 +1,11 @@
 ﻿<?php
 require_once __DIR__ . '/../app/bootstrap.php';
-$message = '';
-$error = '';
-$success = '';
 
-$rawToken = $_GET['token'] ?? '';
-
-function process_verification(string $rawToken) : string {
-    $token = sanitize_hex_token($rawToken);
+function evaluate_request() : array
+{
+    $token = sanitize_hex_token($_GET['token'] ?? '');
     if (!$token) {
-        return 'Invalid or expired token.';
+        return ['type' => 'error', 'text' => 'Invalid or expired token.'];
     }
 
     try {
@@ -18,14 +14,14 @@ function process_verification(string $rawToken) : string {
             security_log('error', 'No verification token found in the DB.', [
                 'token_fragment' => substr($token, 0, 5) . '...'
             ]);
-            return 'Invalid or expired token.';
+            return ['type' => 'error', 'text' => 'Invalid or expired token.'];
         }
 
         if (!db_verify_user($userId)) {
             security_log('error', 'Could not update user verified status on DB.', [
                 'user_id' => $userId,
             ]);
-            return 'Something went wrong, try again.';
+            return ['type' => 'error', 'text' => 'Something went wrong, try again.'];
         }
 
         security_log('info', 'New user registration completed and verified.', [
@@ -38,27 +34,15 @@ function process_verification(string $rawToken) : string {
             ]);
         }
 
-        return 'Account succeessfully registered.';
+        return ['type' => 'success', 'text' => 'Account successfully registered.'];
     } catch (Exception $e) {
-        return 'Invalid or expired token.';
+        return ['type' => 'error', 'text' => 'Invalid or expired token.'];
     }
 }
 
-
+$message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-    try {
-        $message = process_verification($rawToken);
-        if ($message === 'Account succeessfully registered.') {
-            $success = $message;
-        } else {
-            $error = $message;
-        }
-    } catch (Exception $e) {
-        security_log('error', 'Unhandled error during registration verification.', [
-            'error' => $e->getMessage(),
-        ]);
-        $message = 'Invalid or expired token.';
-    }
+    $message = evaluate_request();
 }
 
 $pageTitle = 'Verify Registration';
@@ -71,12 +55,7 @@ include __DIR__ . '/../partials/head.php';
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Registration status:</h1>
-        <?php if ($error): ?>
-            <div class="error status-message"><?php echo htmlspecialchars($error); ?></div>
-        <?php endif; ?>
-        <?php if ($success): ?>
-            <div class="success status-message"><?php echo htmlspecialchars($success); ?></div>
-        <?php endif; ?>
+        <?php include __DIR__ . '/../partials/message.php'; ?>
         <div class="auth-links">
             <a href="login.php">Go to login page</a>
         </div>

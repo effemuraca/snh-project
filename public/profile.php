@@ -1,18 +1,19 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
 $user = require_login();
-$error = '';
-$success = '';
 
-function update_profile(array $user, ?string $rawUsername, ?string $rawOldPassword, ?string $rawPassword, ?string $rawConfirmPassword): string {
-    $newUsername = sanitize_string($rawUsername, 'username');
-    $oldPassword = sanitize_string($rawOldPassword, 'password');
-    $newPassword = sanitize_string($rawPassword, 'password');
-    $confirmPassword = sanitize_string($rawConfirmPassword, 'password');
+function evaluate_request() : array
+{
+    $newUsername = sanitize_string($_POST['username'] ?? '', 'username');
+    $oldPassword = sanitize_string($_POST['old_password'] ?? '', 'password');
+    $newPassword = sanitize_string($_POST['password'] ?? '', 'password');
+    $confirmPassword = sanitize_string($_POST['password_confirm'] ?? '', 'password');
 
     $updates = [];
     $types = '';
     $params = [];
+
+    global $user;
 
     // Validate Username
     if ($newUsername && $newUsername !== $user['username']) {
@@ -20,33 +21,33 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
             // Check if username exists
             if (db_check_username_exists_exclude_user($newUsername, $user['id'])) {
                 security_log('warning', 'Attempted change of username to already existing one.', ['user_id' => $user['id']]);
-                return 'Username already taken.';
+                return ['type' => 'error', 'text' => 'Username already taken.'];
             }
             $updates[] = 'username = ?';
             $types .= 's';
             $params[] = $newUsername;
         } catch (mysqli_sql_exception $e) {
             security_log('error', 'Database error checking username uniqueness.', ['user_id' => $user['id']]);
-            return 'Something went wrong.';
+            return ['type' => 'error', 'text' => 'Something went wrong.'];
         }
     }
 
     // Validate Password
     if (!empty($newPassword) || !empty($oldPassword)) {
         if ($newPassword === $oldPassword) {
-            return 'New password must be different from previous one.';
+            return ['type' => 'error', 'text' => 'New password must be different from previous one.'];
         }
         if ($newPassword !== $confirmPassword) {
-            return 'Passwords do not match.';
+            return ['type' => 'error', 'text' => 'Passwords do not match.'];
         }
         if (!is_password_strong($newPassword)) {
-            return 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.';
+            return ['type' => 'error', 'text' => 'Password must be at least 10 characters long and include at least one uppercase letter, one number, and one special character.'];
         }
 
         try {
             $user = db_get_verified_user_by_email($user['email']);
             if (empty($user)) {
-                return 'Something went wrong.';
+                return ['type' => 'error', 'text' => 'Something went wrong.'];
             }
 
             if (!empty($user['locked_pwd_until']) && strtotime($user['locked_pwd_until']) > time()) {
@@ -54,7 +55,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                     'user_id' => $user['id'],
                     'email' => $user['email'],
                 ]);
-                return 'Invalid credentials or too many failed attempts.';
+                return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
             }
 
             // Check old password
@@ -69,7 +70,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                         'user_id' => $user['id'],
                         'email' => $user['email'],
                     ]);
-                    return 'Invalid credentials or too many failed attempts.';
+                    return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
                 }
 
                 // Check failed attempts
@@ -80,7 +81,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                             'user_id' => $user['id'],
                             'email' => $user['email'],
                         ]);
-                    return 'Invalid credentials or too many failed attempts.';
+                    return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
                 }
 
                 if ($failed_attempts >= MAX_FAILED_ATTEMPTS_PWD_CHANGE) {
@@ -90,7 +91,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                             'user_id' => $user['id'],
                             'email' => $user['email'],
                         ]);
-                        return 'Invalid credentials or too many failed attempts.';
+                        return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
                     }
                     security_log('warning', 'User password change locked for too many attempts.', [
                         'user_id' => $user['id'],
@@ -103,7 +104,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                             'user_id' => $user['id'],
                             'email' => $user['email'],
                         ]);
-                        return 'Invalid credentials or too many failed attempts.';
+                        return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
                     }
                     if (!send_email($user['email'], 'PwdChangeLock', $token)) {
                         security_log('error', 'Error during send email for password change lock.', [
@@ -113,7 +114,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                     }
                 }
                 
-                return 'Invalid credentials or too many failed attempts.';
+                return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
             }
 
             try {
@@ -123,7 +124,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                     'user_id' => $user['id'],
                     'email' => $user['email'],
                 ]);
-                return 'Something went wrong.';
+                return ['type' => 'error', 'text' => 'Something went wrong.'];
             }
             $updates[] = 'password = ?';
             $types .= 's';
@@ -133,7 +134,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                 'user_id' => $user['id'],
                 'email' => $user['email'],
             ]);
-            return 'Something went wrong.';
+            return ['type' => 'error', 'text' => 'Something went wrong.'];
         }
     }
 
@@ -144,7 +145,7 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                     'user_id' => $user['id'],
                     'email' => $user['email'],
                 ]);
-                return 'Something went wrong.';
+                return ['type' => 'error', 'text' => 'Something went wrong.'];
             }
             security_log('info', 'User profile updated correctly.', [
                 'user_id' => $user['id'],
@@ -191,33 +192,28 @@ function update_profile(array $user, ?string $rawUsername, ?string $rawOldPasswo
                 'user_id' => $user['id'],
                 'email' => $user['email'],
             ]);
-            return 'An error occurred while updating profile.';
+            return ['type' => 'error', 'text' => 'An error occurred while updating profile.'];
         }
-        return 'Profile updated correctly.';
+        return ['type' => 'success', 'text' => 'Profile updated correctly.'];
     }
 
-    return 'You selected no changes.';
+    return ['type' => 'info', 'text' => 'You selected no changes.'];
 }
 
+$message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_anti_csrf_token()) {
         security_log('warning', 'Profile update blocked due to invalid CSRF token.', [
             'user_id' => $user['id'],
         ]);
-        $error = 'Invalid request. Please try again.';
+        $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
     } else {
-        $rawUsername = $_POST['username'] ?? '';
-        $rawOldPassword = $_POST['old_password'] ?? '';
-        $rawPassword = $_POST['password'] ?? '';
-        $rawConfirmPassword = $_POST['confirm_password'] ?? '';
+        $message = evaluate_request();
 
-        $result = update_profile($user, $rawUsername, $rawOldPassword, $rawPassword, $rawConfirmPassword);
-        
-        if ($result === 'Profile updated correctly.') {
-            $success = $result;
-            security_log('info', 'User changed his password.', ['user_id' => $user['id']]);
-        } else {
-            $error = $result;
+        $type = $message['type'] ?? 'info';
+        if ($type === 'success') {
+            security_log('info', 'Profile updated correctly.', ['user_id' => $user['id']]);
+        } elseif ($type === 'error') {
             security_log('warning', 'Failed profile update.', ['user_id' => $user['id']]);
         }
     }
@@ -234,6 +230,8 @@ include __DIR__ . '/../partials/nav.php';
             <h2>My Profile</h2>
         </div>
 
+        <?php include __DIR__ . '/../partials/message.php'; ?>
+
         <?php if (!empty($user['is_admin'])): ?>
             <div class="mb-1">
                 <p><strong>Admin Account</strong></p>
@@ -242,13 +240,6 @@ include __DIR__ . '/../partials/nav.php';
             <div class="mb-1">
                 <p><strong>Premium Account</strong></p>
             </div>
-        <?php endif; ?>
-        
-        <?php if ($error): ?>
-            <div class="alert error"><?php echo htmlspecialchars($error); ?></div>
-        <?php endif; ?>
-        <?php if ($success): ?>
-            <div class="alert success"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
 
         <form action="profile.php" method="POST" class="stack-form">

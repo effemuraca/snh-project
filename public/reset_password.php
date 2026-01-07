@@ -2,23 +2,16 @@
 require_once __DIR__ . '/../app/bootstrap.php';
 require_no_login();
 
-// FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
-$rawTokenGet = $_GET['token'] ?? '';
-$token = sanitize_hex_token($rawTokenGet);
-if (!$token) {
-    $token = '';
-}
-
-function evaluate_request() : string
+function evaluate_request() : array
 {
     $password = sanitize_string($_POST['password'] ?? '', 'password');
     $passwordConfirm = sanitize_string($_POST['password_confirm'] ?? '', 'password');
     if (!$password || !$passwordConfirm) {
-        return 'All fields are required.';
+        return ['type' => 'error', 'text' => 'All fields are required.'];
     } elseif ($password !== $passwordConfirm) {
-        return 'Passwords do not match.';
+        return ['type' => 'error', 'text' => 'Passwords do not match.'];
     } elseif (!is_password_strong($password)) {
-        return 'Password must be at least 10 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.';
+        return ['type' => 'error', 'text' => 'Password must be at least 10 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.'];
     }
 
     $rawTokenPost = $_POST['token'] ?? '';
@@ -27,7 +20,7 @@ function evaluate_request() : string
         security_log('warning', 'Password reset attempt with wrongly formatted token.', [
             'token_state' => $rawTokenPost ? 'invalid' : 'missing',
         ]);
-        return 'Invalid or expired reset token.';
+        return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
     }
 
     try {
@@ -36,7 +29,7 @@ function evaluate_request() : string
             security_log('warning', 'Password reset attempt with invalid token.', [
                 'token_state' => $token ? 'provided' : 'missing',
             ]);
-            return 'Invalid or expired reset token.';
+            return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
         }
 
         if (!db_delete_verification_token($token)) {
@@ -53,14 +46,21 @@ function evaluate_request() : string
         security_log('info', 'Password reset completed.', [
             'user_id' => $user_id,
         ]);
-        return 'Password has been successfully reset.';
+        return ['type' => 'success', 'text' => 'Password has been successfully reset.'];
         
     } catch (Exception $e) {
-        return 'An error occurred. Please try again later.';
+        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
     }
 }
 
-$message = '';
+// FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
+$rawTokenGet = $_GET['token'] ?? '';
+$token = sanitize_hex_token($rawTokenGet);
+if (!$token) {
+    $token = '';
+}
+
+$message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $message = evaluate_request();
 }
@@ -75,9 +75,7 @@ include __DIR__ . '/../partials/head.php';
 <main class="auth-shell">
     <div class="auth-card">
         <h1>Choose a new password</h1>
-        <?php if ($message): ?>
-            <p class="error flash"><?php echo htmlspecialchars($message, ENT_QUOTES, 'UTF-8'); ?></p>
-        <?php endif; ?>
+        <?php include __DIR__ . '/../partials/message.php'; ?>
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="resetPasswordForm">
             <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">

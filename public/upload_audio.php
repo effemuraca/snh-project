@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../app/bootstrap.php';
 $user = require_login();
 
-function evaluate_request() : string
+function evaluate_request(): array
 {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
@@ -11,12 +11,12 @@ function evaluate_request() : string
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
     if (!$title) {
-        return 'Title is required.';
+        return ['type' => 'error', 'text' => 'Title is required.'];
     }
 
     $fileError = validate_uploaded_file($_FILES['audio'] ?? [], ['mp3'], ['audio/mpeg', 'audio/mp3']);
     if ($fileError) {
-        return $fileError;
+        return ['type' => 'error', 'text' => $fileError];
     }
 
     if (!is_dir(UPLOAD_DIR)) {
@@ -24,7 +24,7 @@ function evaluate_request() : string
             security_log('error', 'Failed to create upload directory.', [
                 'upload_dir' => UPLOAD_DIR,
             ]);
-            return 'An error occurred. Please try again later.';
+            return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
         }
     }
 
@@ -36,9 +36,9 @@ function evaluate_request() : string
         }
     } catch (Exception $e) {
         if ($e->getMessage() === 'duplicate') {
-            return 'You already uploaded an audio with this title.';
+            return ['type' => 'error', 'text' => 'You already uploaded an audio with this title.'];
         }
-        return 'An error occurred. Please try again later.';
+        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
     }
 
     $destination = UPLOAD_DIR . $newAudioId . '.mp3';
@@ -51,7 +51,7 @@ function evaluate_request() : string
             'audio_id' => $newAudioId,
             'rollback_success' => $deleted ? 'yes' : 'no'
         ]);
-        return 'An error occurred. Please try again later.';
+        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
     }
 
     security_log('info', 'Audio upload recorded.', [
@@ -60,32 +60,23 @@ function evaluate_request() : string
         'file_id' => $newAudioId,
     ]);
     
-    redirect_to('dashboard.php');
-    return '';
+    return ['type' => 'success', 'text' => 'Audio uploaded successfully.'];
 }
 
-$error = '';
+$message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_anti_csrf_token()) {
         security_log('warning', 'Audio upload blocked due to invalid CSRF token.', [
             'user_id' => $user['id'],
         ]);
-        $error = 'Invalid request. Please try again.';
+        $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
     } else {
-        try {
-            $error = evaluate_request();
-            if ($error) {
-                security_log('warning', 'Audio upload failed.', [
-                    'user_id' => $user['id'],
-                    'error' => $error,
-                ]);
-            }
-        } catch (Exception $e) {
-            security_log('error', 'Unhandled error during audio upload.', [
+        $message = evaluate_request();
+        if ($message && (($message['type'] ?? '') === 'error')) {
+            security_log('warning', 'Audio upload failed.', [
                 'user_id' => $user['id'],
-                'error' => $e->getMessage(),
+                'error' => $message['text'] ?? 'unknown',
             ]);
-            $error = 'Failed to save audio info. Please try again.';
         }
     }
 }
@@ -99,9 +90,7 @@ include __DIR__ . '/../partials/nav.php';
 <main class="layout narrow">
     <section class="panel">
         <h1>Upload MP3</h1>
-        <?php if ($error): ?>
-            <p class="error flash"><?php echo htmlspecialchars($error, ENT_QUOTES, 'UTF-8'); ?></p>
-        <?php endif; ?>
+        <?php include __DIR__ . '/../partials/message.php'; ?>
         <form method="POST" enctype="multipart/form-data" class="stack-form">
             <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
             <label>Title</label>

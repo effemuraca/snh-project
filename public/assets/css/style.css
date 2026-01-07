@@ -17,6 +17,31 @@
     margin-bottom: 1rem;
 }
 
+.notice {
+    margin-top: 12px;
+    margin-bottom: 18px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--card-alt);
+    font-weight: 600;
+}
+
+.notice-error {
+    border-left: 5px solid var(--danger);
+    color: var(--danger);
+}
+
+.notice-success {
+    border-left: 5px solid var(--accent);
+    color: var(--accent);
+}
+
+.notice-info {
+    border-left: 5px solid var(--muted);
+    color: var(--text);
+}
+
 .form-actions {
     text-align: center;
 }
