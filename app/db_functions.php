@@ -5,10 +5,11 @@ function db_create_verification_token(int $user_id) : ?string
     global $conn;
     for ($i = 0; $i < 3; $i++) {
         $token = bin2hex(random_bytes(TOKEN_BYTE_LENGTH));
+        $token_hash = hash('sha256', $token);
         $stmt = null;
         try {
-            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token) VALUES (?, ?)');
-            mysqli_stmt_bind_param($stmt, 'is', $user_id, $token);
+            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token_hash) VALUES (?, ?)');
+            mysqli_stmt_bind_param($stmt, 'is', $user_id, $token_hash);
             mysqli_stmt_execute($stmt);
             if (mysqli_stmt_affected_rows($stmt) === 0) {
                 return null;
@@ -34,15 +35,16 @@ function db_create_verification_token(int $user_id) : ?string
 function db_delete_verification_token(string $token) : bool
 {
     global $conn;
+    $token_hash = hash('sha256', $token);
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, 'DELETE FROM verification_token WHERE token = ?');
-        mysqli_stmt_bind_param($stmt, 's', $token);
+        $stmt = mysqli_prepare($conn, 'DELETE FROM verification_token WHERE token_hash = ?');
+        mysqli_stmt_bind_param($stmt, 's', $token_hash);
         mysqli_stmt_execute($stmt);
         return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error deleting verification token.', [
-            'token' => $token,
+            'token_hash_prefix' => substr($token_hash, 0, 8) . '...',
         ]);
         throw new Exception('Database error');
     } finally {
@@ -686,10 +688,11 @@ function db_get_user_id_from_token(string $token) : int
 {
     global $conn;
     $user_id = -1;
+    $token_hash = hash('sha256', $token);
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, "SELECT user_id FROM verification_token WHERE token = ? AND expires_at > NOW() LIMIT 1");
-        mysqli_stmt_bind_param($stmt, 's', $token);
+        $stmt = mysqli_prepare($conn, "SELECT user_id FROM verification_token WHERE token_hash = ? AND expires_at > NOW() LIMIT 1");
+        mysqli_stmt_bind_param($stmt, 's', $token_hash);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
         if ($result && mysqli_num_rows($result) === 1) {
@@ -697,7 +700,7 @@ function db_get_user_id_from_token(string $token) : int
         }
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error fetching user ID from verification token.', [
-            'token' => $token,
+            'token_hash_prefix' => substr($token_hash, 0, 8) . '...',
         ]);
         throw new Exception('Database error');
     } finally {
