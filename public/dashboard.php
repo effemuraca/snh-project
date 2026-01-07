@@ -34,9 +34,11 @@ include __DIR__ . '/../partials/nav.php';
             <?php foreach ($myLyrics as $lyric): ?>
                 <li>
                     <div>
-                        <strong><?php echo htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <div class="item-title-row">
+                            <strong><?php echo htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <?php if ($lyric['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
+                        </div>
                         <span>by <?php echo htmlspecialchars($user['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
-                        <?php if ($lyric['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
                     <a href="view_lyric.php?id=<?php echo (int)($lyric['id'] ?? 0); ?>">View</a>
                 </li>
@@ -55,9 +57,11 @@ include __DIR__ . '/../partials/nav.php';
             <?php foreach ($myAudios as $audio): ?>
                 <li>
                     <div>
-                        <strong><?php echo htmlspecialchars($audio['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                        <div class="item-title-row">
+                            <strong><?php echo htmlspecialchars($audio['title'] ?? '', ENT_QUOTES, 'UTF-8'); ?></strong>
+                            <?php if ($audio['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
+                        </div>
                         <span>by <?php echo htmlspecialchars($user['username'] ?? '', ENT_QUOTES, 'UTF-8'); ?></span>
-                        <?php if ($audio['is_premium']): ?><span class="tag">Premium</span><?php endif; ?>
                     </div>
                     <a href="download_audio.php?id=<?php echo (int)($audio['id'] ?? 0); ?>">Download</a>
                 </li>
