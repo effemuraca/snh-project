@@ -220,15 +220,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'My Profile';
+$bodyClass = 'form-body';
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
 
-<main class="layout narrow">
-    <section class="panel">
-        <div class="panel-head">
-            <h2>My Profile</h2>
-        </div>
+<main class="form-shell">
+    <div class="form-card">
+        <h1>My Profile</h1>
 
         <?php include __DIR__ . '/../partials/message.php'; ?>
 
@@ -262,7 +261,7 @@ include __DIR__ . '/../partials/nav.php';
 
             <button type="submit">Update Profile</button>
         </form>
-    </section>
+    </div>
 </main>
 
 <?php include __DIR__ . '/../partials/footer.php'; ?>

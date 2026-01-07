@@ -47,18 +47,19 @@ $safeTitle = htmlspecialchars($lyric['title'] ?? '', ENT_QUOTES, 'UTF-8');
 $safeAuthor = htmlspecialchars($lyric['author'] ?? '', ENT_QUOTES, 'UTF-8');
 $safeContent = nl2br(htmlspecialchars($lyric['content'] ?? '', ENT_QUOTES, 'UTF-8'));
 $pageTitle = $safeTitle;
+$bodyClass = 'form-body';
 
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
 
-<main class="layout narrow">
-    <section class="panel">
+<main class="form-shell">
+    <div class="form-card">
         <h1><?php echo $safeTitle; ?></h1>
         <p class="meta">Author: <?php echo $safeAuthor; ?></p>
         <?php if ($lyric['is_premium']): ?><p class="tag">Premium</p><?php endif; ?>
         <pre class="lyrics-block"><?php echo $safeContent; ?></pre>
-    </section>
+    </div>
 </main>
 
 <?php include __DIR__ . '/../partials/footer.php'; ?>

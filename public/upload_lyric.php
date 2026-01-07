@@ -57,13 +57,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $pageTitle = 'Upload Lyrics';
+$bodyClass = 'form-body';
 
 include __DIR__ . '/../partials/head.php';
 include __DIR__ . '/../partials/nav.php';
 ?>
 
-<main class="layout medium">
-    <section class="panel">
+<main class="form-shell">
+    <div class="form-card">
         <h1>Upload Lyrics</h1>
         <?php include __DIR__ . '/../partials/message.php'; ?>
         <form method="POST" class="stack-form">
@@ -77,7 +78,7 @@ include __DIR__ . '/../partials/nav.php';
             </label>
             <button type="submit">Save Lyric</button>
         </form>
-    </section>
+    </div>
 </main>
 
 <?php include __DIR__ . '/../partials/footer.php'; ?>
