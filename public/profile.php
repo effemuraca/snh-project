@@ -93,20 +93,13 @@ function evaluate_request() : array
                         ]);
                         return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
                     }
+
                     security_log('warning', 'User password change locked for too many attempts.', [
                         'user_id' => $user['id'],
                         'email' => $user['email'],
                     ]);
                     
-                    $token = db_create_verification_token($user['id']);
-                    if (!$token) {
-                        security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
-                            'user_id' => $user['id'],
-                            'email' => $user['email'],
-                        ]);
-                        return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
-                    }
-                    if (!send_email($user['email'], 'PwdChangeLock', $token)) {
+                    if (!send_email($user['email'], 'PwdChangeLock', null)) {
                         security_log('error', 'Error during send email for password change lock.', [
                             'user_id' => $user['id'],
                             'email' => $user['email'],
@@ -153,13 +146,7 @@ function evaluate_request() : array
             ]);
 
             if (in_array("password = ?", $updates)) {
-                $token = db_create_verification_token($user['id']);
-                if (!$token) {
-                    security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
-                        'user_id' => $user['id'],
-                        'email' => $user['email'],
-                    ]);
-                } elseif (!send_email($user['email'], 'PwdChange', $token)) {
+                if (!send_email($user['email'], 'PwdChange', null)) {
                     security_log('error', 'Error during send email for password change notification.', [
                         'user_id' => $user['id'],
                         'email' => $user['email'],

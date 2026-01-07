@@ -61,25 +61,19 @@ function evaluate_request(): array
                     ]);
                     return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
                 }
+                
+                security_log('warning', 'User account locked due to too many failed login attempts.', [
+                    'user_id' => $user['id'],
+                    'email' => $email,
+                    'locked_until' => $lockUntil,
+                ]);
 
-                $token = db_create_verification_token($user['id']);
-                if (!$token) {
-                    security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
-                        'user_id' => $user['id'],
-                        'email' => $email,
-                    ]);
-                    return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
-                }
-                if (!send_email($email, 'LoginLock', $token)) {
+                if (!send_email($email, 'LoginLock', null)) {
                     security_log('error', 'Error during send email for login lock.', [
                         'user_id' => $user['id'],
                         'email' => $email,
                     ]);
                 }
-                security_log('info', 'Email for login lock sent.', [
-                    'user_id' => $user['id'],
-                    'email' => $email,
-                ]);
             }
             
             return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
