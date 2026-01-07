@@ -115,18 +115,18 @@ include __DIR__ . '/../partials/head.php';
         <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
         <form method="POST" class="auth-form" id="registerForm">
             <label>Username</label>
-            <p class="form-hint"> Must be between 3 and 32 characters, included.</p>
             <input type="text" name="username" pattern=".{3,32}" title="Username must be between 3 and 32 characters." required>
+            <p class="form-hint"> Must be between 3 and 32 characters, included.</p>
             <label>Email</label>
             <input type="email" name="email" required>
             <label>Password</label>
-            <p class="form-hint">Must be at least 10 characters and include one lowercase letter, one uppercase letter, one number, and one special character.</p>
             <input type="password"
                    name="password"
                    id="registerPassword"
                    pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
                    title="At least 10 chars with 1 lowercase, 1 uppercase, 1 number, 1 special character"
                    required>
+            <p class="form-hint">Must be at least 10 characters and include one lowercase letter, one uppercase letter, one number, and one special character.</p>
             <label>Confirm Password</label>
             <input type="password" name="password_confirm" id="registerPasswordConfirm" required>
             <button type="submit">Register</button>
