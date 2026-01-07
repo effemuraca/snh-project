@@ -53,8 +53,7 @@ function evaluate_request() : string
         security_log('info', 'Password reset completed.', [
             'user_id' => $user_id,
         ]);
-        secure_session_destroy();
-        redirect_to('login.php');
+        return 'Password has been successfully reset.';
         
     } catch (Exception $e) {
         return 'An error occurred. Please try again later.';
@@ -83,17 +82,20 @@ include __DIR__ . '/../partials/head.php';
         <form method="POST" class="auth-form" id="resetPasswordForm">
             <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
             <label>New Password</label>
-            <p class="form-hint">Must be at least 10 characters and include one uppercase letter, one number, and one special character.</p>
             <input type="password"
                    name="password"
                    id="resetPassword"
                    pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
                    title="At least 10 chars with 1 uppercase, 1 lowercase, 1 number, 1 special character"
                    required>
+            <p class="form-hint">Must be at least 10 characters and include one uppercase letter, one number, and one special character.</p>
             <label>Confirm New Password</label>
             <input type="password" name="password_confirm" id="resetPasswordConfirm" required>
             <button type="submit">Save password</button>
         </form>
+        <div class="auth-links">
+            <a href="login.php">Go to login page</a>
+        </div>
     </div>
 </main>
 

@@ -77,9 +77,9 @@ include __DIR__ . '/../partials/head.php';
         <?php if ($success): ?>
             <div class="success status-message"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
-    </div>
-    <div class="auth-links">
-        <a href="login.php">Go to login page</a>
+        <div class="auth-links">
+            <a href="login.php">Go to login page</a>
+        </div>
     </div>
 </main>
 
