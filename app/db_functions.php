@@ -6,29 +6,52 @@ function db_create_verification_token(int $user_id) : ?string
     for ($i = 0; $i < 3; $i++) {
         $token = bin2hex(random_bytes(TOKEN_BYTE_LENGTH));
         $token_hash = hash('sha256', $token);
+        $expires_at = date('Y-m-d H:i:s', time() + TOKEN_EXPIRATION_MINUTES * 60);
         $stmt = null;
         try {
-            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token_hash) VALUES (?, ?)');
-            mysqli_stmt_bind_param($stmt, 'is', $user_id, $token_hash);
+            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token_hash, expires_at) VALUES (?, ?, ?)');
+            mysqli_stmt_bind_param($stmt, 'iss', $user_id, $token_hash, $expires_at);
             mysqli_stmt_execute($stmt);
-            if (mysqli_stmt_affected_rows($stmt) === 0) {
-                return null;
+            if (mysqli_stmt_affected_rows($stmt) > 0) {
+                return $token;
             }
-            return $token;
         } catch (mysqli_sql_exception $e) {
-            if ($e->getCode() !== 1062) {
-                security_log('error', 'Database error creating verification token.', [
-                    'user_id' => $user_id,
-                ]);
-                throw new Exception('Database error');
+            if ($e->getCode() === 1062) {
+                // Duplicate key error - check which key failed
+                $errorMsg = $e->getMessage();
+                if (strpos($errorMsg, 'user_id') !== false) {
+                    // Duplicate user_id - update existing row with new token
+                    mysqli_stmt_close($stmt);
+                    $stmt = null;
+                    try {
+                        $stmt = mysqli_prepare($conn, 'UPDATE verification_token SET token_hash = ?, expires_at = ? WHERE user_id = ?');
+                        mysqli_stmt_bind_param($stmt, 'ssi', $token_hash, $expires_at, $user_id);
+                        mysqli_stmt_execute($stmt);
+                        if (mysqli_stmt_affected_rows($stmt) > 0) {
+                            return $token;
+                        }
+                    } catch (mysqli_sql_exception $updateEx) {
+                        security_log('error', 'Database error updating verification token.', [
+                            'user_id' => $user_id,
+                        ]);
+                        throw new Exception('Database error');
+                    }
+                }
+                // If duplicate is on token_hash, continue loop to retry with new token
+                continue;
             }
+            // Other database error
+            security_log('error', 'Database error creating verification token.', [
+                'user_id' => $user_id,
+            ]);
+            throw new Exception('Database error');
         } finally {
             if ($stmt) {
                 mysqli_stmt_close($stmt);
             }
         }
     }
-    // Should not reach here
+    // Exhausted retries
     return null;
 }
 

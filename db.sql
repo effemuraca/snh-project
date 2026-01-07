@@ -71,7 +71,7 @@ DO
 
 CREATE TABLE IF NOT EXISTS verification_token (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL,
+    user_id INT NOT NULL UNIQUE,
     token_hash CHAR(64) NOT NULL UNIQUE,
     expires_at DATETIME NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -82,17 +82,6 @@ ON SCHEDULE EVERY 1 HOUR
 DO
     DELETE FROM verification_token
     WHERE expires_at < NOW() - INTERVAL 1 HOUR;
-
-DELIMITER $$
-
-CREATE TRIGGER before_insert_verification_token
-BEFORE INSERT ON verification_token
-FOR EACH ROW
-BEGIN
-    SET NEW.expires_at = CURRENT_TIMESTAMP + INTERVAL 10 MINUTE;
-END$$
-
-DELIMITER ;
 
 -- Common user: pwd = B1!bbbbbbb
 INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
