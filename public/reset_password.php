@@ -24,7 +24,7 @@ function evaluate_request() : array
     }
 
     try {
-        $user_id = db_get_user_id_from_token($token);
+        $user_id = db_get_user_id_from_user_token($token, TOKEN_PURPOSE_RESET_PASSWORD);
         if ($user_id === -1) {
             security_log('warning', 'Password reset attempt with invalid token.', [
                 'token_state' => $token ? 'provided' : 'missing',
@@ -32,7 +32,7 @@ function evaluate_request() : array
             return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
         }
 
-        if (!db_delete_verification_token($token)) {
+        if (!db_delete_user_token($token, TOKEN_PURPOSE_RESET_PASSWORD)) {
             throw new Exception('No rows affected');
         }
 

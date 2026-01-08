@@ -69,18 +69,21 @@ STARTS CURRENT_TIMESTAMP
 DO
     DELETE FROM failed_password_change WHERE occurred_at < NOW() - INTERVAL 1 HOUR;
 
-CREATE TABLE IF NOT EXISTS verification_token (
+CREATE TABLE IF NOT EXISTS user_tokens (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL UNIQUE,
-    token_hash CHAR(64) NOT NULL UNIQUE,
+    user_id INT NOT NULL,
+    purpose ENUM('verify_registration', 'reset_password') NOT NULL,
+    token_hash CHAR(64) NOT NULL,
     expires_at DATETIME NOT NULL,
+    UNIQUE KEY uniq_user_purpose (user_id, purpose),
+    UNIQUE KEY uniq_token_hash (token_hash),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
-CREATE EVENT IF NOT EXISTS delete_expired_verification_tokens
+CREATE EVENT IF NOT EXISTS delete_expired_user_tokens
 ON SCHEDULE EVERY 1 HOUR
 DO
-    DELETE FROM verification_token
+    DELETE FROM user_tokens
     WHERE expires_at < NOW() - INTERVAL 1 HOUR;
 
 -- Common user: pwd = B1!bbbbbbb

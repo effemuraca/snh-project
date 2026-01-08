@@ -27,7 +27,7 @@ function evaluate_request() : array
             return ['type' => 'info', 'text' => 'Reset link sent to ' . $email . '.'];
         }
 
-        $token = db_create_verification_token($user['id']);
+        $token = db_create_user_token($user['id'], TOKEN_PURPOSE_RESET_PASSWORD);
         if (!$token) {
             security_log('error', 'Password reset requested but failed to create verification token.', [
                 'email' => $email,

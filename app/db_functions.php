@@ -1,6 +1,6 @@
 <?php
 
-function db_create_verification_token(int $user_id) : ?string
+function db_create_user_token(int $user_id, string $purpose) : ?string
 {
     global $conn;
     for ($i = 0; $i < 3; $i++) {
@@ -9,8 +9,8 @@ function db_create_verification_token(int $user_id) : ?string
         $expires_at = date('Y-m-d H:i:s', time() + TOKEN_EXPIRATION_MINUTES * 60);
         $stmt = null;
         try {
-            $stmt = mysqli_prepare($conn, 'INSERT INTO verification_token (user_id, token_hash, expires_at) VALUES (?, ?, ?)');
-            mysqli_stmt_bind_param($stmt, 'iss', $user_id, $token_hash, $expires_at);
+            $stmt = mysqli_prepare($conn, 'INSERT INTO user_tokens (user_id, purpose, token_hash, expires_at) VALUES (?, ?, ?, ?)');
+            mysqli_stmt_bind_param($stmt, 'isss', $user_id, $purpose, $token_hash, $expires_at);
             mysqli_stmt_execute($stmt);
             if (mysqli_stmt_affected_rows($stmt) > 0) {
                 return $token;
@@ -19,20 +19,21 @@ function db_create_verification_token(int $user_id) : ?string
             if ($e->getCode() === 1062) {
                 // Duplicate key error - check which key failed
                 $errorMsg = $e->getMessage();
-                if (strpos($errorMsg, 'user_id') !== false) {
-                    // Duplicate user_id - update existing row with new token
+                if (strpos($errorMsg, 'uniq_user_purpose') !== false) {
+                    // Duplicate (user_id, purpose) - update existing row with new token
                     mysqli_stmt_close($stmt);
                     $stmt = null;
                     try {
-                        $stmt = mysqli_prepare($conn, 'UPDATE verification_token SET token_hash = ?, expires_at = ? WHERE user_id = ?');
-                        mysqli_stmt_bind_param($stmt, 'ssi', $token_hash, $expires_at, $user_id);
+                        $stmt = mysqli_prepare($conn, 'UPDATE user_tokens SET token_hash = ?, expires_at = ? WHERE user_id = ? AND purpose = ?');
+                        mysqli_stmt_bind_param($stmt, 'ssis', $token_hash, $expires_at, $user_id, $purpose);
                         mysqli_stmt_execute($stmt);
                         if (mysqli_stmt_affected_rows($stmt) > 0) {
                             return $token;
                         }
                     } catch (mysqli_sql_exception $updateEx) {
-                        security_log('error', 'Database error updating verification token.', [
+                        security_log('error', 'Database error updating user token.', [
                             'user_id' => $user_id,
+                            'purpose' => $purpose,
                         ]);
                         throw new Exception('Database error');
                     }
@@ -41,8 +42,9 @@ function db_create_verification_token(int $user_id) : ?string
                 continue;
             }
             // Other database error
-            security_log('error', 'Database error creating verification token.', [
+            security_log('error', 'Database error creating user token.', [
                 'user_id' => $user_id,
+                'purpose' => $purpose,
             ]);
             throw new Exception('Database error');
         } finally {
@@ -55,18 +57,19 @@ function db_create_verification_token(int $user_id) : ?string
     return null;
 }
 
-function db_delete_verification_token(string $token) : bool
+function db_delete_user_token(string $token, string $purpose) : bool
 {
     global $conn;
     $token_hash = hash('sha256', $token);
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, 'DELETE FROM verification_token WHERE token_hash = ?');
-        mysqli_stmt_bind_param($stmt, 's', $token_hash);
+        $stmt = mysqli_prepare($conn, 'DELETE FROM user_tokens WHERE purpose = ? AND token_hash = ?');
+        mysqli_stmt_bind_param($stmt, 'ss', $purpose, $token_hash);
         mysqli_stmt_execute($stmt);
         return (mysqli_stmt_affected_rows($stmt) > 0);
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error deleting verification token.', [
+        security_log('error', 'Database error deleting user token.', [
+            'purpose' => $purpose,
             'token_hash_prefix' => substr($token_hash, 0, 8) . '...',
         ]);
         throw new Exception('Database error');
@@ -707,22 +710,23 @@ function db_insert_lyric(int $userId, string $title, string $content, int $isPre
     return false;
 }
 
-function db_get_user_id_from_token(string $token) : int
+function db_get_user_id_from_user_token(string $token, string $purpose) : int
 {
     global $conn;
     $user_id = -1;
     $token_hash = hash('sha256', $token);
     $stmt = null;
     try {
-        $stmt = mysqli_prepare($conn, "SELECT user_id FROM verification_token WHERE token_hash = ? AND expires_at > NOW() LIMIT 1");
-        mysqli_stmt_bind_param($stmt, 's', $token_hash);
+        $stmt = mysqli_prepare($conn, "SELECT user_id FROM user_tokens WHERE purpose = ? AND token_hash = ? AND expires_at > NOW() LIMIT 1");
+        mysqli_stmt_bind_param($stmt, 'ss', $purpose, $token_hash);
         mysqli_stmt_execute($stmt);
         $result = mysqli_stmt_get_result($stmt);
         if ($result && mysqli_num_rows($result) === 1) {
             $user_id = mysqli_fetch_assoc($result)['user_id'];
         }
     } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error fetching user ID from verification token.', [
+        security_log('error', 'Database error fetching user ID from user token.', [
+            'purpose' => $purpose,
             'token_hash_prefix' => substr($token_hash, 0, 8) . '...',
         ]);
         throw new Exception('Database error');

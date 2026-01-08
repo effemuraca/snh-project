@@ -68,7 +68,7 @@ function evaluate_request(): array
             'email' => $email,
         ]);
 
-        $token = db_create_verification_token($user_id);
+        $token = db_create_user_token($user_id, TOKEN_PURPOSE_VERIFY_REGISTRATION);
         if (!$token) {
             security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
                 'user_id' => $user_id,

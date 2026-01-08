@@ -48,4 +48,8 @@ define('TOKEN_EXPIRATION_MINUTES', 10);
 define('SESSION_TIMEOUT', 10*60);
 define('TOKEN_BYTE_LENGTH', 32);
 define('ANTI_CSRF_TOKEN_LENGTH', 32);
+
+// Token purposes (bind tokens to their intended flow)
+define('TOKEN_PURPOSE_VERIFY_REGISTRATION', 'verify_registration');
+define('TOKEN_PURPOSE_RESET_PASSWORD', 'reset_password');
 ?>

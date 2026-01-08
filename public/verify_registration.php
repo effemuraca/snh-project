@@ -9,7 +9,7 @@ function evaluate_request() : array
     }
 
     try {
-        $userId = db_get_user_id_from_token($token);
+        $userId = db_get_user_id_from_user_token($token, TOKEN_PURPOSE_VERIFY_REGISTRATION);
         if (!is_int($userId) || $userId <= 0) {
             security_log('error', 'No verification token found in the DB.', [
                 'token_fragment' => substr($token, 0, 5) . '...'
@@ -28,7 +28,7 @@ function evaluate_request() : array
             'user_id' => $userId,
         ]);
 
-        if (!db_delete_verification_token($token)) {
+        if (!db_delete_user_token($token, TOKEN_PURPOSE_VERIFY_REGISTRATION)) {
             security_log('error', 'Failed to delete verification token used to verify registration.', [
                 'user_id' => $userId,
             ]);
