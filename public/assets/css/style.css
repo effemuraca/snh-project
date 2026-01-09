@@ -5,7 +5,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at top, rgba(248, 180, 0, 0.15), transparent 55%), var(--bg);
+    background: radial-gradient(circle at top, rgba(77, 163, 255, 0.15), transparent 55%), var(--bg);
 }
 
 .error-center .auth-card {
@@ -75,26 +75,26 @@
 
 :root {
     color-scheme: dark;
-    --bg: #050505;
-    --card: #13121a;
-    --card-alt: #1b1a25;
-    --border: #262537;
-    --accent: #f8b400;
-    --accent-soft: #ffd369;
-    --text: #f4f4f4;
-    --muted: #aaa8c2;
+    --bg: #05070d;
+    --card: #0d1627;
+    --card-alt: #111d33;
+    --border: #1c2942;
+    --accent: #4da3ff;
+    --accent-soft: #7cc0ff;
+    --text: #e8f0ff;
+    --muted: #9bb2d4;
     --danger: #ff6b6b;
-    --on-accent: #050505;
+    --on-accent: #041226;
     --on-accent-strong: #000;
-    --focus-ring: #f1f1f1;
-    --tag-bg: rgba(239, 71, 111, 0.15);
-    --tag-text: #ff8fb1;
+    --focus-ring: #cbe2ff;
+    --tag-bg: rgba(77, 163, 255, 0.15);
+    --tag-text: #a3c9ff;
 }
 
 body {
     margin: 0;
     font-family: 'Space Grotesk', Arial, sans-serif;
-    background: radial-gradient(circle at top, rgba(248, 180, 0, 0.12), transparent 45%), var(--bg);
+    background: radial-gradient(circle at top, rgba(77, 163, 255, 0.12), transparent 45%), var(--bg);
     color: var(--text);
     min-height: 100vh;
     display: flex;
@@ -270,7 +270,7 @@ button.small {
 .button:hover,
 button:hover {
     transform: translateY(-1px);
-    box-shadow: 0 10px 25px rgba(248, 180, 0, 0.35);
+    box-shadow: 0 10px 25px rgba(77, 163, 255, 0.35);
 }
 
 .stack-form,
@@ -371,7 +371,7 @@ th {
     min-height: 100vh;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at top, rgba(248, 180, 0, 0.15), transparent 55%), var(--bg);
+    background: radial-gradient(circle at top, rgba(77, 163, 255, 0.15), transparent 55%), var(--bg);
     flex-direction: column;
     gap: 32px;
     padding: 40px 16px;
@@ -401,7 +401,7 @@ th {
 }
 
 .form-body {
-    background: radial-gradient(circle at top, rgba(248, 180, 0, 0.15), transparent 55%), var(--bg);
+    background: radial-gradient(circle at top, rgba(77, 163, 255, 0.15), transparent 55%), var(--bg);
 }
 
 .form-shell {
