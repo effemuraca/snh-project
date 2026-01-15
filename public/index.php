@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+
 require_no_login();
 
 $pageTitle = 'Music Hub';

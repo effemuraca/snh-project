@@ -1,30 +1,18 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
-$user = require_admin();
+require_once __DIR__ . '/../app/db_functions.php';
 
-function load_users(): array
-{
-    try {
-        return db_get_all_users();
-    } catch (Exception $e) {
-        security_log('error', 'Failed to load admin user list.', [
-            'error' => $e->getMessage(),
-        ]);
-        return [];
-    }
-}
+$user = require_admin();
 
 function evaluate_request()
 {
     global $user;
-    // FIX: added sanitization and prepared statements to prevent SQL injection
     $userId = sanitize_int_id($_POST['user_id'] ?? null);
     
     if (!$userId) {
         security_log('warning', 'Admin action blocked due to invalid user id.', [
             'admin_id' => $user['id'],
         ]);
-        redirect_to('admin_users.php');
         return;
     }
 
@@ -34,14 +22,20 @@ function evaluate_request()
             if (db_toggle_user_premium($userId)) {
                 $changes[] = 'premium';
             } else {
-                throw new Exception('Failed to toggle premium');
+                throw new InternalException('error', 'Failed to toggle premium', [
+                    'admin_id' => $user['id'],
+                    'target_user_id' => $userId,
+                ]);
             }
         }
         if (isset($_POST['toggle_admin'])) {
             if (db_toggle_user_admin($userId)) {
                 $changes[] = 'admin';
             } else {
-                throw new Exception('Failed to toggle admin');
+                throw new InternalException('error', 'Failed to toggle admin', [
+                    'admin_id' => $user['id'],
+                    'target_user_id' => $userId,
+                ]);
             }
         }
         if ($changes) {
@@ -51,18 +45,24 @@ function evaluate_request()
                 'changes' => implode(',', $changes),
             ]);
         } else {
-            security_log('notice', 'Admin panel POST without changes.', [
+            security_log('notice', 'Admin panel POST request without changes.', [
                 'admin_id' => $user['id'],
                 'target_user_id' => $userId,
             ]);
         }
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during admin action.', [
+            'admin_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
     } catch (Exception $e) {
-        security_log('error', 'Admin action failed.', [
+        security_log('error', 'Unexpected error during admin action.', [
             'admin_id' => $user['id'],
             'error' => $e->getMessage(),
         ]);
     }
-    redirect_to('admin_users.php');
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -70,15 +70,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         security_log('warning', 'Admin action blocked due to invalid CSRF token.', [
             'admin_id' => $user['id'],
         ]);
-        redirect_to('admin_users.php');
-    }
-    try {
+    } else {
         evaluate_request();
-    } catch (Exception $e) {
-        security_log('error', 'Unhandled admin action error.', [
+    }
+    redirect_to('admin_users.php');
+}
+
+function load_users(): array
+{
+    try {
+        return db_get_all_users();
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error loading admin user list.', [
             'error' => $e->getMessage(),
         ]);
-        redirect_to('admin_users.php');
+        return [];
+    } catch (Exception $e) {
+        security_log('error', 'Unexpected error loading admin user list.', [
+            'error' => $e->getMessage(),
+        ]);
+        return [];
     }
 }
 

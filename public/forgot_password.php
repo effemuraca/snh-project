@@ -1,12 +1,12 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 require_no_login();
 
 // FIX
 function evaluate_request() : array
 {
-    global $conn;
-
     $email = trim($_POST['email'] ?? '');
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         return ['type' => 'error', 'text' => 'A valid email address is required.'];
@@ -29,17 +29,17 @@ function evaluate_request() : array
 
         $token = db_create_user_token($user['id'], TOKEN_PURPOSE_RESET_PASSWORD);
         if (!$token) {
-            security_log('error', 'Password reset requested but failed to create verification token.', [
+            throw new InternalException('error', 'Failed to create reset token', [
+                'user_id' => $user['id'],
                 'email' => $email,
             ]);
-            throw new Exception('Could not create verification token.');
         }
 
         if (!send_email($user['email'], 'ResetPwd', $token)) {
-            security_log('error', 'Password reset requested but failed to send email.', [
+            throw new InternalException('error', 'Failed to send reset password email', [
+                'user_id' => $user['id'],
                 'email' => $email,
             ]);
-            throw new Exception('Email sending failed.');
         }
 
         security_log('info', 'Password reset token issued.', [
@@ -48,9 +48,18 @@ function evaluate_request() : array
         ]);
         return ['type' => 'success', 'text' => 'Reset link sent to ' . $user['email'] . '.'];
 
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during password reset.', [
+            'error' => $e->getMessage(),
+        ]);
     } catch (Exception $e) {
-        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
+        security_log('error', 'Unexpected error during password reset.', [
+            'error' => $e->getMessage(),
+        ]);
     }
+    return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
 $message = null;

@@ -1,20 +1,28 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 $user = require_login();
 
-function get_catalog_data() {
+function get_catalog_data()
+{
     global $user;
     try {
         $lyrics = db_get_lyrics($user['id'], $user['is_premium'], $user['is_admin']);
         $audios = db_get_audios($user['id'], $user['is_premium'], $user['is_admin']);
         return [$lyrics, $audios];
-    } catch (Exception $e) {
-        security_log('error', 'Failed to load catalog data.', [
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error loading catalog data.', [
             'user_id' => $user['id'],
             'error' => $e->getMessage(),
         ]);
-        return [[], []];
+    } catch (Exception $e) {
+        security_log('error', 'Unexpected error loading catalog data.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
     }
+    return [[], []];
 }
 
 list($lyrics, $audios) = get_catalog_data();

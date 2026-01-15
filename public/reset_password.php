@@ -1,11 +1,14 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 require_no_login();
 
 function evaluate_request() : array
 {
     $password = sanitize_string($_POST['password'] ?? '', 'password');
     $passwordConfirm = sanitize_string($_POST['password_confirm'] ?? '', 'password');
+    
     if (!$password || !$passwordConfirm) {
         return ['type' => 'error', 'text' => 'All fields are required.'];
     } elseif ($password !== $passwordConfirm) {
@@ -33,24 +36,45 @@ function evaluate_request() : array
         }
 
         if (!db_delete_user_token($token, TOKEN_PURPOSE_RESET_PASSWORD)) {
-            throw new Exception('No rows affected');
+            throw new InternalException('error', 'Failed to delete used password reset token during password reset.', [
+                'user_id' => $user_id,
+            ]);
         }
 
         // FIX: added hashing of passwords using Argon2id
-        $hashedPassword = hash_password_secure($password);
-        if (!db_update_user_password($user_id, $hashedPassword)) {
-            throw new Exception('No rows affected');
+        try {
+            $hashedPassword = password_hash($password, PASSWORD_ARGON2ID);
+        } catch (Exception $e) {
+            throw new InternalException('error', 'Password hashing failed during password reset.', [
+                'user_id' => $user_id,
+            ]);
         }
 
-        // FIX: added secure_session_destroy to log out any existing sessions
+        if (!db_update_user_password($user_id, $hashedPassword)) {
+            throw new InternalException('error', 'Failed to update user password during password reset.', [
+                'user_id' => $user_id,
+            ]);
+        }
+
         security_log('info', 'Password reset completed.', [
             'user_id' => $user_id,
         ]);
         return ['type' => 'success', 'text' => 'Password has been successfully reset.'];
         
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during password reset.', [
+            'user_id' => $user_id ?? 'unknown',
+            'error' => $e->getMessage(),
+        ]);
     } catch (Exception $e) {
-        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
+        security_log('error', 'Unexpected error during password reset.', [
+            'user_id' => $user_id ?? 'unknown',
+            'error' => $e->getMessage(),
+        ]);
     }
+    return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
 // FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)

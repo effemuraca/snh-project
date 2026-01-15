@@ -1,20 +1,28 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 $user = require_login();
 
-function get_dashboard_data() {
+function get_dashboard_data()
+{
     global $user;
     try {
         $myLyrics = db_get_user_lyrics($user['id']);
         $myAudios = db_get_user_audios($user['id']);
         return [$myLyrics, $myAudios];
-    } catch (Exception $e) {
-        security_log('error', 'Failed to load dashboard data.', [
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error loading dashboard data.', [
             'user_id' => $user['id'],
             'error' => $e->getMessage(),
         ]);
-        return [[], []];
+    } catch (Exception $e) {
+        security_log('error', 'Unexpected error loading dashboard data.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
     }
+    return [[], []];
 }
 
 list($myLyrics, $myAudios) = get_dashboard_data();

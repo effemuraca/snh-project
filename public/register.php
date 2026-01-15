@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 require_no_login();
 
 // FIX: added function to handle user registration with security improvements
-function evaluate_request(): array
+function evaluate_request() : array
 {
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $username = sanitize_string($_POST['username'] ?? '', 'username');
@@ -14,11 +16,9 @@ function evaluate_request(): array
     if (!$username || !$email || !$password || !$passwordConfirm) {
         return ['type' => 'error', 'text' => 'All fields are required.'];
     }
-
     if ($password !== $passwordConfirm) {
         return ['type' => 'error', 'text' => 'Passwords do not match.'];
     }
-
     if (!is_password_strong($password)) {
         return ['type' => 'error', 'text' => 'Password must be at least 10 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.'];
     }
@@ -38,7 +38,7 @@ function evaluate_request(): array
             security_log('warning', 'Registration attempt with existing email.', [
                 'email_attempt' => $email,
             ]);
-            send_email($email, 'AlertReg', null);
+            send_email($email, 'AlertReg', null); // non so se vogliamo mettere un controllo qui
             return ['type' => 'info', 'text' => 'A confirmation email has been sent to your email address.'];
         }
         
@@ -46,54 +46,58 @@ function evaluate_request(): array
         try {
             $hashedPassword = hash_password_secure($password);
         } catch (RuntimeException $exception) {
-            security_log('error', 'Password hashing failed during registration.', [
+            throw new InternalException('error', 'Password hashing failed during registration.', [
                 'username_attempt' => $username,
             ]);
-            return ['type' => 'error', 'text' => 'Something went wrong.'];
         }
         
         $user_id = db_register_user($username, $email, $hashedPassword);
-        
         if (!is_int($user_id) || $user_id <= 0) {
-            security_log('error', 'Unable to retrieve user id inserted into DB during registration.', [
-                            'user' => $username,
-                            'email' => $email,
-                        ]);
-            return ['type' => 'error', 'text' => 'Something went wrong.'];
+            throw new InternalException('error', 'Registration insert failed without DB error.', [
+                'username_attempt' => $username,
+                'email_used' => $email,
+            ]);
+        }
+
+        $token = db_create_user_token($user_id, TOKEN_PURPOSE_VERIFY_REGISTRATION);
+        if (!$token) {
+            throw new InternalException('error', 'Failed to create verification token for user registration.', [
+                'user_id' => $user_id,
+                'username' => $username,
+                'email' => $email,
+            ]);
+        }
+        if (!send_email($email, 'VerifyReg', $token)) {
+            throw new InternalException('error', 'Failed to send verification email during registration.', [
+                'user_id' => $user_id,
+                'username' => $username,
+                'email' => $email,
+            ]);
         }
 
         security_log('info', 'New unverified user registration completed.', [
             'user_id' => $user_id,
-            'user' => $username,
+            'username' => $username,
             'email' => $email,
         ]);
-
-        $token = db_create_user_token($user_id, TOKEN_PURPOSE_VERIFY_REGISTRATION);
-        if (!$token) {
-            security_log('error', 'Could not create or insert the verification token, possibly for an already existing one.', [
-                'user_id' => $user_id,
-                'user' => $username,
-                'email' => $email,
-            ]);
-            return ['type' => 'error', 'text' => 'Something went wrong.'];
-        }
-        if (!send_email($email, 'VerifyReg', $token)) {
-            security_log('error', 'Error during send email for registration verification.', [
-                'user_id' => $user_id,
-                'username' => $username,
-                'email' => $email,
-            ]);
-            return ['type' => 'error', 'text' => 'Something went wrong.'];
-        }
-        security_log('info', 'Confirmation email sent for registration verification.', [
-                'user_id' => $user_id,
-                'username' => $username,
-                'email' => $email,
-            ]);
         return ['type' => 'success', 'text' => 'A confirmation email has been sent to your email address.'];
+    
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during user registration.', [
+            'username_attempt' => $username,
+            'email_attempt' => $email,
+            'error' => $e->getMessage(),
+        ]);
     } catch (Exception $e) {
-        return ['type' => 'error', 'text' => 'Something went wrong.'];
+        security_log('error', 'Unexpected error during user registration.', [
+            'username_attempt' => $username,
+            'email_attempt' => $email,
+            'error' => $e->getMessage(),
+        ]);
     }
+    return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
 $message = null;

@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 $user = require_login();
 
-function evaluate_request(): array
+function evaluate_request() : array
 {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
@@ -19,48 +21,63 @@ function evaluate_request(): array
         return ['type' => 'error', 'text' => $fileError];
     }
 
-    if (!is_dir(UPLOAD_DIR)) {
-        if (!mkdir(UPLOAD_DIR, 0777, true)) {
-            security_log('error', 'Failed to create upload directory.', [
-                'upload_dir' => UPLOAD_DIR,
-            ]);
-            return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
-        }
-    }
-
-    $newAudioId = 0;
     try {
-        $newAudioId = db_insert_audio($user['id'], $title, $isPremium);
-        if ($newAudioId === 0) {
-            throw new Exception('Insert failed without error');
+        if (!is_dir(UPLOAD_DIR)) {
+            if (!mkdir(UPLOAD_DIR, 0777, true)) {
+                throw new InternalException('error', 'Failed to create upload directory.', [
+                    'upload_dir' => UPLOAD_DIR,
+                ]);
+            }
         }
-    } catch (Exception $e) {
-        if ($e->getMessage() === 'duplicate') {
-            return ['type' => 'error', 'text' => 'You already uploaded an audio with this title.'];
+
+        $newAudioId = 0;
+        try {
+            $newAudioId = db_insert_audio($user['id'], $title, $isPremium);
+            if ($newAudioId === 0) {
+                throw new InternalException('error', 'Failed to insert audio record in DB.', [
+                    'user_id' => $user['id'],
+                    'title' => $title,
+                ]);
+            }
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() === 1062) {
+                return ['type' => 'error', 'text' => 'You have already uploaded an audio with this title.'];
+            }
+            throw $e;
         }
-        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
-    }
 
-    $destination = UPLOAD_DIR . $newAudioId . '.mp3';
+        $destination = UPLOAD_DIR . $newAudioId . '.mp3';
+        if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
+            // Rollback DB entry
+            $deleted = db_delete_audio($newAudioId);
+            throw new InternalException('error', 'Failed to move uploaded file.', [
+                'user_id' => $user['id'],
+                'audio_id' => $newAudioId,
+                'rollback_success' => $deleted ? 'yes' : 'no'
+            ]);
+        }
 
-    if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
-        // Rollback DB entry
-        $deleted = db_delete_audio($newAudioId);
-        security_log('error', 'File move failed. Rollback executed.', [
-            'user_id' => $user['id'], 
-            'audio_id' => $newAudioId,
-            'rollback_success' => $deleted ? 'yes' : 'no'
+        security_log('info', 'Audio upload recorded.', [
+            'user_id' => $user['id'],
+            'title' => $title,
+            'file_id' => $newAudioId,
         ]);
-        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
-    }
+        return ['type' => 'success', 'text' => 'Audio uploaded successfully.'];
 
-    security_log('info', 'Audio upload recorded.', [
-        'user_id' => $user['id'],
-        'title' => $title,
-        'file_id' => $newAudioId,
-    ]);
-    
-    return ['type' => 'success', 'text' => 'Audio uploaded successfully.'];
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during audio upload.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
+    } catch (Exception $e) {
+        security_log('error', 'Unexpected error during audio upload.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
+    }
+    return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
 $message = null;
@@ -72,12 +89,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
     } else {
         $message = evaluate_request();
-        if ($message && (($message['type'] ?? '') === 'error')) {
-            security_log('warning', 'Audio upload failed.', [
-                'user_id' => $user['id'],
-                'error' => $message['text'] ?? 'unknown',
-            ]);
-        }
     }
 }
 

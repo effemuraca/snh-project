@@ -1,8 +1,11 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 $user = require_login();
 
-function get_lyric_data() {
+function get_lyric_data() : array
+{
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
     $id = sanitize_int_id($_GET['id'] ?? null);
@@ -12,9 +15,9 @@ function get_lyric_data() {
         ]);
         redirect_to('error.php');
     }
+
     try {
         $lyric = db_get_lyric_with_author($id);
-
         if (!$lyric) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             security_log('warning', 'View attempt for missing lyric record.', [
@@ -23,6 +26,7 @@ function get_lyric_data() {
             ]);
             redirect_to('error.php');
         }
+
         if (!$user['is_admin'] && ($lyric['is_premium'] && !$user['is_premium']) && $lyric['user_id'] !== $user['id']) {
             // FIX: Use redirect instead of die to avoid leaking sensitive info
             security_log('warning', 'Blocked unauthorized premium lyric access.', [
@@ -32,14 +36,21 @@ function get_lyric_data() {
             redirect_to('error.php');
         }
         return $lyric;
-    } catch (Exception $e) {
-        security_log('error', 'Failed to retrieve lyric for view.', [
-            'requested_id' => $id,
+
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during lyric view.', [
             'user_id' => $user['id'],
+            'lyric_id' => $id,
             'error' => $e->getMessage(),
         ]);
-        redirect_to('error.php');
+    } catch (Exception $e) {
+        security_log('error', 'Unexpected error during lyric view.', [
+            'user_id' => $user['id'],
+            'lyric_id' => $id,
+            'error' => $e->getMessage(),
+        ]);
     }
+    redirect_to('error.php');
 }
 
 $lyric = get_lyric_data();

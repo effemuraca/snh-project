@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 $user = require_login();
 
-function evaluate_request(): array
+function evaluate_request() : array
 {
     global $user;
     // FIX: added sanitization and prepared statements to prevent SQL injection
@@ -11,7 +13,7 @@ function evaluate_request(): array
     $title = sanitize_string($rawTitle, 'title');
     $content = sanitize_string($rawContent, 'content');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
-    
+
     if (!$title) {
         return ['type' => 'error', 'text' => 'Title is required.'];
     } elseif (!$content) {
@@ -20,22 +22,39 @@ function evaluate_request(): array
 
     try {
         try {
-            db_insert_lyric($user['id'], $title, $content, $isPremium);
-        } catch (Exception $e) {
-            if ($e->getMessage() === 'duplicate') {
-                return ['type' => 'error', 'text' => 'You already uploaded lyrics with this title.'];
+            if (!db_insert_lyric($user['id'], $title, $content, $isPremium)) {
+                throw new InternalException('error', 'Failed to insert lyric record in DB.', [
+                    'user_id' => $user['id'],
+                    'title' => $title,
+                ]);
+            }
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() === 1062) {
+                return ['type' => 'error', 'text' => 'You have already uploaded a lyric with this title.'];
             }
             throw $e;
         }
+
         security_log('info', 'Lyric upload recorded.', [
             'user_id' => $user['id'],
             'title' => $title,
         ]);
+        return ['type' => 'success', 'text' => 'Lyric uploaded successfully.'];
+
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during lyric upload.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
     } catch (Exception $e) {
-        security_log('error', 'Database error during lyric upload.', ['user_id' => $user['id']]);
-        return ['type' => 'error', 'text' => 'Failed to save lyric. Please try again.'];
+        security_log('error', 'Unexpected error during lyric upload.', [
+            'user_id' => $user['id'],
+            'error' => $e->getMessage(),
+        ]);
     }
-    return ['type' => 'success', 'text' => 'Lyric uploaded successfully.'];
+    return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
 $message = null;
@@ -47,12 +66,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
     } else {
         $message = evaluate_request();
-        if ($message && (($message['type'] ?? '') === 'error')) {
-            security_log('warning', 'Lyric upload failed.', [
-                'user_id' => $user['id'],
-                'error' => $message['text'] ?? 'unknown',
-            ]);
-        }
     }
 }
 

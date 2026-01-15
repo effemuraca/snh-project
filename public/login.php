@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
+
 require_no_login();
 
-function evaluate_request(): array
+function evaluate_request() : array
 {
     $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
     $password = sanitize_string($_POST['password'] ?? '', 'password');
@@ -27,89 +29,83 @@ function evaluate_request(): array
             return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
         }
 
-        if (empty($user['password']) || !verify_password_secure($password, $user['password'])) {
+        if (!empty($user['password']) && verify_password_secure($password, $user['password'])) {
+            db_delete_failed_login($user['id']);
 
-            security_log('warning', 'User failed to login due to incorrect password.', [
+            $allowedFields = [
+                'id',
+                'username',
+                'email',
+                'is_premium',
+                'is_admin',
+            ];
+            $user = array_intersect_key($user, array_flip($allowedFields));
+            login_user($user);
+
+            security_log('info', 'User logged in.', ['user' => $user['email']]);
+            redirect_to('dashboard.php');
+        }
+
+        security_log('warning', 'User failed to login due to incorrect password.', [
+            'user_id' => $user['id'],
+            'email' => $email,
+        ]);
+
+        if (!db_record_failed_login($user['id'])) {
+            throw new InternalException('error', 'Failed to record failed login attempt.', [
                 'user_id' => $user['id'],
                 'email' => $email,
             ]);
+        }
 
-            if (!db_record_failed_login($user['id'])) {
-                security_log('error', 'Could not insert user login failed attempt.', [
-                        'user_id' => $user['id'],
-                        'email' => $email,
-                    ]);
-                return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
-            }
+        $failed_attempts = db_count_failed_logins($user['id'], FAILED_ATTEMPTS_WINDOW);
 
-            $failed_attempts = db_count_failed_logins($user['id'], FAILED_ATTEMPTS_WINDOW);
+        if (!is_int($failed_attempts) || $failed_attempts < 0) {
+            throw new InternalException('error', 'Could not retrieve failed login attempts.', [
+                'user_id' => $user['id'],
+                'email' => $email,
+            ]);
+        }
 
-            if (!is_int($failed_attempts) || $failed_attempts < 0) {
-                security_log('error', 'Could not retrieve user login failed attempts.', [
-                        'user_id' => $user['id'],
-                        'email' => $email,
-                    ]);
-                return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
-            }
-
-            if ($failed_attempts >= MAX_FAILED_ATTEMPTS_LOGIN) {
-                $lockUntil = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
-                if (!db_lock_user($user['id'], $lockUntil)) {
-                    security_log('error', 'Could not update user lock status during failed login.', [
-                        'user_id' => $user['id'],
-                        'email' => $email,
-                    ]);
-                    return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
-                }
-                
-                security_log('warning', 'User account locked due to too many failed login attempts.', [
+        if ($failed_attempts >= MAX_FAILED_ATTEMPTS_LOGIN) {
+            $lockUntil = date("Y-m-d H:i:s", time() + LOCK_ACCOUNT_DURATION);
+            if (!db_lock_user($user['id'], $lockUntil)) {
+                throw new InternalException('error', 'Could not update user lock status during failed login.', [
                     'user_id' => $user['id'],
                     'email' => $email,
-                    'locked_until' => $lockUntil,
                 ]);
-
-                if (!send_email($email, 'LoginLock', null)) {
-                    security_log('error', 'Error during send email for login lock.', [
-                        'user_id' => $user['id'],
-                        'email' => $email,
-                    ]);
-                }
             }
             
-            return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
-        } else {
-            if (!db_delete_failed_login($user['id'])) {
-                security_log('info', 'No failed logins found.', [
-                    'user_id' => $user['id'],
-                    '$email' => $email,
-                ]);
-            } else {
-                security_log('info', 'User\'s failed logins deleted.', [
+            security_log('warning', 'User account locked due to too many failed login attempts.', [
+                'user_id' => $user['id'],
+                'email' => $email,
+                'locked_until' => $lockUntil,
+            ]);
+
+            if (!send_email($email, 'LoginLock', null)) {
+                throw new InternalException('error', 'Failed to send login lock email.', [
                     'user_id' => $user['id'],
                     'email' => $email,
                 ]);
             }
         }
+        
+        return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
 
-        $allowedFields = [
-            'id',
-            'username',
-            'email',
-            'is_premium',
-            'is_admin',
-        ];
-        $user = array_intersect_key($user, array_flip($allowedFields));
-        login_user($user);
-        security_log('info', 'User logged in.', ['user' => $user['email']]);
-        redirect_to('dashboard.php');
-        return ['type' => 'success', 'text' => 'Login successful.'];
-    } catch (Exception $e) {
-        security_log('warning', 'Failed login attempt.', [
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during login.', [
             'email' => $email,
-            'exception_message' => $e->getMessage(),
+            'error' => $e->getMessage(),
         ]);
-        return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
+    } catch (Exception $e) {
+        security_log('error', 'Unexpected error during login.', [
+            'email' => $email,
+            'error' => $e->getMessage(),
+        ]);
     }
+    return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
 $message = null;

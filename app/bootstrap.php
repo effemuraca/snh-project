@@ -86,14 +86,6 @@ function redirect_to($path)
     exit;
 }
 
-mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
-$conn = mysqli_connect(DB_HOST, DB_USER, DB_PASS, DB_NAME);
-if (!$conn) {
-    // FIX: Use redirect instead of die to avoid leaking sensitive info
-    redirect_to('error.php');
-}
-mysqli_set_charset($conn, 'utf8mb4');
-
 // FIX: Created security_log to standardize logging with context
 function security_log($level, $message, array $context = [])
 {
@@ -232,8 +224,6 @@ function check_anti_csrf_token() : bool
     $token = $_POST['anti_csrf_token'] ?? '';
     return isset($_SESSION['anti_csrf_token']) && hash_equals($_SESSION['anti_csrf_token'], $token);
 }
-
-require_once __DIR__ . '/db_functions.php';
 
 // FIX: send email
 function send_email($email, $type, $token)
@@ -423,5 +413,34 @@ function sanitize_filename_for_download(string $str) : string
         return 'audio_track';
     }
     return $str;
+}
+
+class InternalException extends Exception {
+    private $logType;
+    private $logMessage;
+    private $logContext;
+
+    public function __construct($logType, $logMessage, $logContext = [], $code = 0, Exception $previous = null)
+    {
+        parent::__construct($logMessage, $code, $previous);
+        $this->logType = $logType;
+        $this->logMessage = $logMessage;
+        $this->logContext = $logContext;
+    }
+
+    public function getLogType()
+    {
+        return $this->logType;
+    }
+
+    public function getLogMessage()
+    {
+        return $this->logMessage;
+    }
+
+    public function getLogContext()
+    {
+        return $this->logContext;
+    }
 }
 ?>

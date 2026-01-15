@@ -1,5 +1,6 @@
 ﻿<?php
 require_once __DIR__ . '/../app/bootstrap.php';
+require_once __DIR__ . '/../app/db_functions.php';
 
 function evaluate_request() : array
 {
@@ -18,26 +19,36 @@ function evaluate_request() : array
         }
 
         if (!db_verify_user($userId)) {
-            security_log('error', 'Could not update user verified status on DB.', [
+            throw new InternalException('error', 'Failed to verify user during registration verification.', [
                 'user_id' => $userId,
             ]);
-            return ['type' => 'error', 'text' => 'Something went wrong, try again.'];
+        }
+
+        if (!db_delete_user_token($token, TOKEN_PURPOSE_VERIFY_REGISTRATION)) {
+            throw new InternalException('error', 'Failed to delete verification token during registration verification.', [
+                'user_id' => $userId,
+            ]);
         }
 
         security_log('info', 'New user registration completed and verified.', [
             'user_id' => $userId,
         ]);
-
-        if (!db_delete_user_token($token, TOKEN_PURPOSE_VERIFY_REGISTRATION)) {
-            security_log('error', 'Failed to delete verification token used to verify registration.', [
-                'user_id' => $userId,
-            ]);
-        }
-
         return ['type' => 'success', 'text' => 'Account successfully registered.'];
+
+    } catch (InternalException $e) {
+        security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
+    } catch (mysqli_sql_exception $e) {
+        security_log('error', 'Database error during registration verification.', [
+            'user_id' => $userId ?? null,
+            'error' => $e->getMessage(),
+        ]);
     } catch (Exception $e) {
-        return ['type' => 'error', 'text' => 'Invalid or expired token.'];
+        security_log('error', 'Unexpected error during registration verification.', [
+            'user_id' => $userId ?? null,
+            'error' => $e->getMessage(),
+        ]);
     }
+    return ['type' => 'error', 'text' => 'Something went wrong, try again.'];
 }
 
 $message = null;
