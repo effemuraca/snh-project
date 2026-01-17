@@ -24,24 +24,6 @@ function evaluate_request() : array
     }
 
     try {
-        // Verify username uniqueness
-        if (db_check_username_exists($username)) {
-            security_log('warning', 'Registration attempt with existing username.', [
-                'username_attempt' => $username,
-                'email_used' => $email,
-            ]);
-            return ['type' => 'error', 'text' => 'Username already exists.'];
-        }
-        
-        // Verify email uniqueness
-        if (db_check_email_exists($email)) {
-            security_log('warning', 'Registration attempt with existing email.', [
-                'email_attempt' => $email,
-            ]);
-            send_email($email, 'AlertReg', null); // non so se vogliamo mettere un controllo qui
-            return ['type' => 'info', 'text' => 'A confirmation email has been sent to your email address.'];
-        }
-        
         // FIX: added hashing of passwords using Argon2id
         try {
             $hashedPassword = hash_password_secure($password);
@@ -51,12 +33,36 @@ function evaluate_request() : array
             ]);
         }
         
-        $user_id = db_register_user($username, $email, $hashedPassword);
-        if (!is_int($user_id) || $user_id <= 0) {
-            throw new InternalException('error', 'Registration insert failed without DB error.', [
-                'username_attempt' => $username,
-                'email_used' => $email,
-            ]);
+        $user_id = null;
+        try {
+            $user_id = db_register_user($username, $email, $hashedPassword);
+            if (!is_int($user_id) || $user_id <= 0) {
+                throw new InternalException('error', 'Registration insert failed without DB error.', [
+                    'username_attempt' => $username,
+                    'email_used' => $email,
+                ]);
+            }
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() !== 1062) {
+                throw $e;
+            }
+            if (str_contains($e->getMessage(), 'username')) {
+                security_log('warning', 'Registration attempt with existing username.', [
+                    'username_attempt' => $username,
+                    'email_used' => $email,
+                ]);
+                return ['type' => 'error', 'text' => 'Username already exists.'];
+            } elseif (str_contains($e->getMessage(), 'email')) {
+                security_log('warning', 'Registration attempt with existing email.', [
+                    'email_attempt' => $email,
+                ]);
+                if (!send_email($email, 'AlertReg', null)) {
+                    security_log('error', 'Failed to send alert email for existing email during registration.', [
+                        'email_attempt' => $email,
+                    ]);
+                }
+                return ['type' => 'info', 'text' => 'A confirmation email has been sent to your email address.'];
+            }
         }
 
         $token = db_create_user_token($user_id, TOKEN_PURPOSE_VERIFY_REGISTRATION);

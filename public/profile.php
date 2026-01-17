@@ -16,19 +16,22 @@ function change_username() : array
     }
 
     try {
-        if (db_check_username_exists_exclude_user($newUsername, $user['id'])) {
+        try {
+            if (!db_update_user_username($user['id'], $newUsername)) {
+                throw new InternalException('error', 'Failed to update username during profile update.', [
+                    'user_id' => $user['id'],
+                    'new_username' => $newUsername,
+                ]);
+            }
+        } catch (mysqli_sql_exception $e) {
+            if ($e->getCode() !== 1062) {
+                throw $e;
+            }
             security_log('warning', 'Attempted change of username to already existing one.', [
                 'user_id' => $user['id'],
                 'new_username' => $newUsername,
             ]);
             return ['type' => 'error', 'text' => 'Username already taken.'];
-        }
-
-        if (!db_update_user_username($user['id'], $newUsername)) {
-            throw new InternalException('error', 'Failed to update username during profile update.', [
-                'user_id' => $user['id'],
-                'new_username' => $newUsername,
-            ]);
         }
         
         $_SESSION['user']['username'] = $newUsername;
@@ -37,6 +40,7 @@ function change_username() : array
             'new_username' => $newUsername,
         ]);
         return ['type' => 'success', 'text' => 'Username updated correctly.'];
+
     } catch (InternalException $e) {
         security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
     } catch (mysqli_sql_exception $e) {

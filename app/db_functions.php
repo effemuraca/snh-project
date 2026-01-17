@@ -396,32 +396,6 @@ function db_record_failed_pwd_change(int $userId) : bool
     }
 }
 
-function db_check_email_exists(string $email) : bool
-{
-    try {
-        return !empty(fetch_one_query('SELECT id FROM users WHERE email = ? LIMIT 1', 's', [$email]));
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error during email existence check.', [
-            'email_attempt' => $email,
-            'exception' => $e->getMessage()
-        ]);
-        throw $e;
-    }
-}
-
-function db_check_username_exists(string $username) : bool
-{
-    try {
-        return !empty(fetch_one_query('SELECT id FROM users WHERE username = ? LIMIT 1', 's', [$username]));
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error during username existence check.', [
-            'username_attempt' => $username,
-            'exception' => $e->getMessage()
-        ]);
-        throw $e;
-    }
-}
-
 function db_register_user(string $username, string $email, string $hashedPassword) : int
 {
     try {
@@ -540,20 +514,6 @@ function db_get_lyric_with_author(int $lyricId) : array
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error fetching lyric with author.', [
             'lyric_id' => $lyricId,
-            'exception' => $e->getMessage()
-        ]);
-        throw $e;
-    }
-}
-
-function db_check_username_exists_exclude_user(string $username, int $excludeUserId) : bool
-{
-    try {
-        return !empty(fetch_one_query('SELECT id FROM users WHERE username = ? AND id != ?', 'si', [$username, $excludeUserId]));
-    } catch (mysqli_sql_exception $e) {
-        security_log('error', 'Database error during username existence check excluding user.', [
-            'username_attempt' => $username,
-            'exclude_user_id' => $excludeUserId,
             'exception' => $e->getMessage()
         ]);
         throw $e;
