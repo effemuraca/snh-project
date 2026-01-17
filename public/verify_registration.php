@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../app/bootstrap.php';
 require_once __DIR__ . '/../app/db_functions.php';
 
+// Validate registration token.
 function evaluate_request() : array
 {
     $token = sanitize_hex_token($_GET['token'] ?? '');

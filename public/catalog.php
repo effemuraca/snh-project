@@ -4,6 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 $user = require_login();
 
+// Get viewable catalog content.
 function get_catalog_data()
 {
     global $user;

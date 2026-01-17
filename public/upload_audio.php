@@ -4,10 +4,11 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 $user = require_login();
 
+// Process audio upload.
 function evaluate_request() : array
 {
     global $user;
-    // FIX: added sanitization and prepared statements to prevent SQL injection
+    // Sanitize input.
     $rawTitle = $_POST['title'] ?? '';
     $title = sanitize_string($rawTitle, 'title');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
@@ -16,6 +17,7 @@ function evaluate_request() : array
         return ['type' => 'error', 'text' => 'Title is required.'];
     }
 
+    // Validate mime type and extension.
     $fileError = validate_uploaded_file($_FILES['audio'] ?? [], ['mp3'], ['audio/mpeg', 'audio/mp3']);
     if ($fileError) {
         return ['type' => 'error', 'text' => $fileError];
@@ -46,9 +48,10 @@ function evaluate_request() : array
             throw $e;
         }
 
+        // Save file as ID.mp3.
         $destination = UPLOAD_DIR . $newAudioId . '.mp3';
         if (!move_uploaded_file($_FILES['audio']['tmp_name'], $destination)) {
-            // Rollback DB entry
+            // Delete DB record if file save fails.
             $deleted = db_delete_audio($newAudioId);
             throw new InternalException('error', 'Failed to move uploaded file.', [
                 'user_id' => $user['id'],

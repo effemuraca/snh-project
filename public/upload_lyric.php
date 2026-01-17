@@ -4,10 +4,11 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 $user = require_login();
 
+// Process lyric submission.
 function evaluate_request() : array
 {
     global $user;
-    // FIX: added sanitization and prepared statements to prevent SQL injection
+    // Sanitize user input.
     $rawTitle = $_POST['title'] ?? '';
     $rawContent = $_POST['content'] ?? '';
     $title = sanitize_string($rawTitle, 'title');
@@ -22,6 +23,7 @@ function evaluate_request() : array
 
     try {
         try {
+            // Save to DB and handle duplicates.
             if (!db_insert_lyric($user['id'], $title, $content, $isPremium)) {
                 throw new InternalException('error', 'Failed to insert lyric record in DB.', [
                     'user_id' => $user['id'],

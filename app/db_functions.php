@@ -1,4 +1,5 @@
 <?php
+// Enable exceptions for DB errors.
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 $conn = null;
@@ -9,10 +10,11 @@ try {
     security_log('error', 'Database connection error during bootstrap.', [
         'error' => $e->getMessage(),
     ]);
-    // FIX: Use redirect instead of die to avoid leaking sensitive info
+    // Redirect instead of dying to avoid leaking sensitive info.
     redirect_to('error.php');
 }
 
+// Execute a non-SELECT query.
 function execute_query(string $query, string $types = '', array $params = []) : int
 {
     global $conn;
@@ -38,6 +40,7 @@ function execute_query(string $query, string $types = '', array $params = []) : 
     }
 }
 
+// Execute an INSERT query and get the ID.
 function execute_insert_query(string $query, string $types = '', array $params = []) : int
 {
     global $conn;
@@ -45,6 +48,7 @@ function execute_insert_query(string $query, string $types = '', array $params =
     return mysqli_insert_id($conn);
 }
 
+// Fetch all rows.
 function fetch_all_query(string $query, string $types = '', array $params = []) : array
 {
     global $conn;
@@ -78,12 +82,14 @@ function fetch_all_query(string $query, string $types = '', array $params = []) 
     }
 }
 
+// Fetch one row.
 function fetch_one_query(string $query, string $types = '', array $params = []) : array
 {
     $rows = fetch_all_query($query, $types, $params);
     return $rows[0] ?? [];
 }
 
+// Fetch a single value.
 function fetch_value_query(string $query, string $types = '', array $params = [])
 {
     $row = fetch_one_query($query, $types, $params);
@@ -93,6 +99,7 @@ function fetch_value_query(string $query, string $types = '', array $params = []
     return array_values($row)[0];
 }
 
+// Generate a one-time token.
 function db_create_user_token(int $user_id, string $purpose) : ?string
 {
     for ($i = 0; $i < 3; $i++) {
@@ -136,6 +143,7 @@ function db_create_user_token(int $user_id, string $purpose) : ?string
     return null;
 }
 
+// Remove a used token.
 function db_delete_user_token(string $token, string $purpose) : bool
 {
     $token_hash = hash('sha256', $token);
@@ -151,6 +159,7 @@ function db_delete_user_token(string $token, string $purpose) : bool
     }
 }
 
+// Get user by email.
 function db_get_user_by_email(string $email) : array
 {
     try {
@@ -164,6 +173,7 @@ function db_get_user_by_email(string $email) : array
     }
 }
 
+// Toggle premium status.
 function db_toggle_user_premium(int $userId) : bool
 {
     try {
@@ -177,6 +187,7 @@ function db_toggle_user_premium(int $userId) : bool
     }
 }
 
+// Toggle admin status.
 function db_toggle_user_admin(int $userId) : bool
 {
     try {
@@ -190,6 +201,7 @@ function db_toggle_user_admin(int $userId) : bool
     }
 }
 
+// Get all users.
 function db_get_all_users() : array
 {
     try {
@@ -202,6 +214,7 @@ function db_get_all_users() : array
     }
 }
 
+// Get visible lyrics.
 function db_get_lyrics(int $userId, bool $isPremium, bool $isAdmin) : array
 {
     try {
@@ -219,6 +232,7 @@ function db_get_lyrics(int $userId, bool $isPremium, bool $isAdmin) : array
     }
 }
 
+// Get visible audio.
 function db_get_audios(int $userId, bool $isPremium, bool $isAdmin) : array
 {
     try {
@@ -236,6 +250,7 @@ function db_get_audios(int $userId, bool $isPremium, bool $isAdmin) : array
     }
 }
 
+// Get user's lyrics.
 function db_get_user_lyrics(int $userId) : array
 {
     try {
@@ -249,6 +264,7 @@ function db_get_user_lyrics(int $userId) : array
     }
 }
 
+// Get user's audio.
 function db_get_user_audios(int $userId) : array
 {
     try {
@@ -262,6 +278,7 @@ function db_get_user_audios(int $userId) : array
     }
 }
 
+// Get audio details.
 function db_get_audio_with_author(int $audioId) : array
 {
     try {
@@ -275,6 +292,7 @@ function db_get_audio_with_author(int $audioId) : array
     }
 }
 
+// Get verified user by email.
 function db_get_verified_user_by_email(string $email) : array
 {
     try {
@@ -288,6 +306,7 @@ function db_get_verified_user_by_email(string $email) : array
     }
 }
 
+// Count recent failed logins.
 function db_count_failed_logins(int $userId, int $window) : int
 {
     try {
@@ -302,6 +321,7 @@ function db_count_failed_logins(int $userId, int $window) : int
     }
 }
 
+// Count recent failed password change attempts.
 function db_count_failed_pwd_change(int $userId, int $window) : int
 {
     try {
@@ -316,6 +336,7 @@ function db_count_failed_pwd_change(int $userId, int $window) : int
     }
 }
 
+// Lock user until time.
 function db_lock_user(int $userId, string $lockUntil) : bool
 {
     try {
@@ -330,6 +351,7 @@ function db_lock_user(int $userId, string $lockUntil) : bool
     }
 }
 
+// Lock password changes until time.
 function db_lock_user_pwd(int $userId, string $lockUntil) : bool
 {
     try {
@@ -344,6 +366,7 @@ function db_lock_user_pwd(int $userId, string $lockUntil) : bool
     }
 }
 
+// Reset failed password change count.
 function db_delete_failed_pwd_change(int $userId) : bool
 {
     try {
@@ -357,6 +380,7 @@ function db_delete_failed_pwd_change(int $userId) : bool
     }
 }
 
+// Reset failed login count.
 function db_delete_failed_login(int $userId) : bool
 {
     try {
@@ -370,6 +394,7 @@ function db_delete_failed_login(int $userId) : bool
     }
 }
 
+// Log failed login.
 function db_record_failed_login(int $userId) : bool
 {
     try {
@@ -383,6 +408,7 @@ function db_record_failed_login(int $userId) : bool
     }
 }
 
+// Log failed password change.
 function db_record_failed_pwd_change(int $userId) : bool
 {
     try {
@@ -396,6 +422,7 @@ function db_record_failed_pwd_change(int $userId) : bool
     }
 }
 
+// Create new user (unverified).
 function db_register_user(string $username, string $email, string $hashedPassword) : int
 {
     try {
@@ -410,6 +437,7 @@ function db_register_user(string $username, string $email, string $hashedPasswor
     }
 }
 
+// Update password hash.
 function db_update_user_password(int $userId, string $hashedPassword) : bool
 {
     try {
@@ -423,6 +451,7 @@ function db_update_user_password(int $userId, string $hashedPassword) : bool
     }
 }
 
+// Update username.
 function db_update_user_username(int $userId, string $newUsername) : bool
 {
     try {
@@ -437,6 +466,7 @@ function db_update_user_username(int $userId, string $newUsername) : bool
     }
 }
 
+// Create audio record and return ID.
 function db_insert_audio(int $userId, string $title, int $isPremium) : int
 {
     try {
@@ -451,6 +481,7 @@ function db_insert_audio(int $userId, string $title, int $isPremium) : int
     }
 }
 
+// Remove audio record.
 function db_delete_audio(int $audioId) : bool
 {
     try {
@@ -464,6 +495,7 @@ function db_delete_audio(int $audioId) : bool
     }
 }
 
+// Create lyric.
 function db_insert_lyric(int $userId, string $title, string $content, int $isPremium) : bool
 {
     try {
@@ -478,6 +510,7 @@ function db_insert_lyric(int $userId, string $title, string $content, int $isPre
     }
 }
 
+// Validate token and get user ID.
 function db_get_user_id_from_user_token(string $token, string $purpose) : int
 {
     $token_hash = hash('sha256', $token);
@@ -494,6 +527,7 @@ function db_get_user_id_from_user_token(string $token, string $purpose) : int
     }
 }
 
+// Set user verified.
 function db_verify_user(int $userId) : bool
 {
     try {
@@ -507,6 +541,7 @@ function db_verify_user(int $userId) : bool
     }
 }
 
+// Get lyric details.
 function db_get_lyric_with_author(int $lyricId) : array
 {
     try {

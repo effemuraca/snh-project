@@ -4,6 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 require_no_login();
 
+// Process login request and check lockouts.
 function evaluate_request() : array
 {
     $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
@@ -16,11 +17,11 @@ function evaluate_request() : array
     try {
         $user = db_get_verified_user_by_email($email);
         if (empty($user)) {
-            // Don't reveal that the user doesn't exist
+            // Use generic error to prevent user enumeration.
             return ['type' => 'error', 'text' => 'Invalid credentials or too many failed attempts.'];
         }
 
-        // FIX: check locked account and failed login logic
+        // Block login if user is locked out.
         if (!empty($user['locked_until']) && strtotime($user['locked_until']) > time()) {
             security_log('warning', 'Blocked user tried to login.', [
                         'user_id' => $user['id'],
@@ -32,6 +33,7 @@ function evaluate_request() : array
         if (!empty($user['password']) && verify_password_secure($password, $user['password'])) {
             db_delete_failed_login($user['id']);
 
+            // Store minimal user data in session.
             $allowedFields = [
                 'id',
                 'username',
@@ -110,7 +112,7 @@ function evaluate_request() : array
 
 $message = null;
 
-// FIX: added sanitization and prepared statements to prevent SQL injection
+// Process the form only on POST.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $message = evaluate_request();
 }

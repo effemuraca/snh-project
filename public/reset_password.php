@@ -4,6 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 require_no_login();
 
+// Validate token and set new password.
 function evaluate_request() : array
 {
     $password = sanitize_string($_POST['password'] ?? '', 'password');
@@ -35,13 +36,14 @@ function evaluate_request() : array
             return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
         }
 
+        // Token is one-time use.
         if (!db_delete_user_token($token, TOKEN_PURPOSE_RESET_PASSWORD)) {
             throw new InternalException('error', 'Failed to delete used password reset token during password reset.', [
                 'user_id' => $user_id,
             ]);
         }
 
-        // FIX: added hashing of passwords using Argon2id
+        // Hash new password.
         try {
             $hashedPassword = password_hash($password, PASSWORD_ARGON2ID);
         } catch (Exception $e) {
@@ -77,7 +79,7 @@ function evaluate_request() : array
     return ['type' => 'error', 'text' => 'An error occurred. Please try again later.'];
 }
 
-// FIX: added sanitization and prepared statements to prevent SQL injection (also the token is now hex only)
+// Sanitize the token from the query string (hex-only tokens).
 $rawTokenGet = $_GET['token'] ?? '';
 $token = sanitize_hex_token($rawTokenGet);
 if (!$token) {
@@ -100,7 +102,7 @@ include __DIR__ . '/../partials/head.php';
     <div class="auth-card">
         <h1>Choose a new password</h1>
         <?php include __DIR__ . '/../partials/message.php'; ?>
-        <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
+        <!-- Client-side helper: checks password strength and match. -->
         <form method="POST" class="auth-form" id="resetPasswordForm">
             <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
             <label>New Password</label>

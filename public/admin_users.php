@@ -4,6 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 $user = require_admin();
 
+// Process admin form actions.
 function evaluate_request()
 {
     global $user;
@@ -65,6 +66,7 @@ function evaluate_request()
     }
 }
 
+// Enforce POST method and CSRF token.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_anti_csrf_token()) {
         security_log('warning', 'Admin action blocked due to invalid CSRF token.', [
@@ -76,6 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect_to('admin_users.php');
 }
 
+// Get users list.
 function load_users(): array
 {
     try {
