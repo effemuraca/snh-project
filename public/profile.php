@@ -126,7 +126,7 @@ function change_password()
                 ]);
                 
                 if (!send_email($user['email'], 'PwdChangeLock', null)) {
-                    throw new InternalException('error', 'Error during send email for password change lock.', [
+                    security_log('error', 'Failed to send password change lock email during password change.', [
                         'user_id' => $user['id'],
                         'email' => $user['email'],
                     ]);
@@ -152,14 +152,14 @@ function change_password()
             ]);
         }
 
+        db_delete_failed_pwd_change($user['id']);
+
         if (!send_email($user['email'], 'PwdChange', null)) {
-            throw new InternalException('error', 'Error during send email for password change notification.', [
+            security_log('error', 'Failed to send password change confirmation email during password change.', [
                 'user_id' => $user['id'],
                 'email' => $user['email'],
             ]);
         }
-
-        db_delete_failed_pwd_change($user['id']);
 
         security_log('info', 'User updated his password successfully.', [
             'user_id' => $user['id'],

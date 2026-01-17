@@ -83,7 +83,7 @@ function evaluate_request() : array
             ]);
 
             if (!send_email($email, 'LoginLock', null)) {
-                throw new InternalException('error', 'Failed to send login lock email.', [
+                security_log('error', 'Failed to send account lock email during login.', [
                     'user_id' => $user['id'],
                     'email' => $email,
                 ]);
