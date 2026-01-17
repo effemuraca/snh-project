@@ -1,12 +1,12 @@
 # Music Hub
 
-Simple PHP/MySQL platform for musicians to share lyrics and MP3 files, manage premium content, and handle basic account workflows.
+Music Hub is a PHP/MySQL platform where users can share lyrics and MP3 demos, manage premium content, and complete secure account workflows.
 
 ## Requirements
 
-- PHP 8+
-- MySQL 5.7+
-- SMTP-ready PHP `mail()` setup
+- PHP 8.0+
+- MySQL 5.7+ (event scheduler enabled)
+- PHP `mail()` configured for outbound email
 
 ## Setup
 
@@ -16,9 +16,12 @@ Simple PHP/MySQL platform for musicians to share lyrics and MP3 files, manage pr
 SOURCE db.sql;
 ```
 
-2. Adjust database credentials and base URL in `app/config.php`.
+2. Adjust configuration in `app/config.php` or provide environment variables:
+  - `DB_HOST`, `DB_USER`, `DB_PASS`, `DB_NAME`
+  - `BASE_URL` (optional, auto-detected when missing)
+  - `FORCE_HTTPS`, `HSTS_MAX_AGE`, `HSTS_INCLUDE_SUBDOMAINS`
 
-3. Install dependencies (required for logging):
+3. Install dependencies (required for security logging):
 
 ```bash
 php composer.phar install
@@ -32,12 +35,15 @@ php -S localhost:8000 -t c:\Users\ferdi\Documents\GitHub\snh-project\public
 
 ## Features
 
-- User registration, login, logout
-- Password reset via email tokens
+- Registration with email verification
+- Login/logout with lockout after repeated failures
+- Password reset via expiring email tokens
 - Lyrics publishing with premium flag
-- MP3 uploads stored under `uploads/audio`
-- Catalog with premium filtering
-- Admin panel for toggling premium/admin roles
+- MP3 uploads stored under `uploads/audio` (stored as `<audio_id>.mp3`)
+- Catalog with premium filtering and author attribution
+- Profile page to update username and password
+- Admin panel for toggling premium and admin roles
+- Security logging via Monolog when installed
 
 ## Structure
 
@@ -66,6 +72,9 @@ public/
   catalog.php
   download_audio.php
   admin_users.php
+  profile.php
+  verify_registration.php
+  error.php
 uploads/
   audio/
 
@@ -75,6 +84,15 @@ README.md
 ## Default Flow
 
 1. Register via `public/register.php`.
-2. Login and access `public/dashboard.php`.
-3. Upload lyrics or MP3s and browse `public/catalog.php`.
-4. Use `public/admin_users.php` as an administrator to change roles.
+2. Verify the account using the emailed link (`public/verify_registration.php`).
+3. Login and access `public/dashboard.php`.
+4. Upload lyrics or MP3s and browse `public/catalog.php`.
+5. Manage profile updates from `public/profile.php`.
+6. Use `public/admin_users.php` as an administrator to change roles.
+
+## Security Notes
+
+- Sessions use secure, HTTP-only cookies with SameSite=Strict.
+- CSRF protection is required for state-changing POST actions.
+- Passwords are hashed with Argon2id.
+- Premium content is restricted to premium users, admins, or the owner.
