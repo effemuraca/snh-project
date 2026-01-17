@@ -9,7 +9,7 @@ function evaluate_request() : array
     $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
     $password = sanitize_string($_POST['password'] ?? '', 'password');
 
-    if (empty($email) || !$password) {
+    if (empty($email) || empty($password)) {
         return ['type' => 'error', 'text' => 'Wrong format or missing fields.'];
     }
 

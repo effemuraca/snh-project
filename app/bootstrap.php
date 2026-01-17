@@ -94,10 +94,6 @@ function security_log($level, $message, array $context = [])
         return;
     }
 
-    if (!isset($context['user'])) {
-        $context['user'] = $_SESSION['user']['email'] ?? 'guest';
-    }
-
     try {
         $securityLogger->log($level, $message, $context);
     } catch (Throwable $exception) {

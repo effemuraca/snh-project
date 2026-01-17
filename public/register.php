@@ -13,7 +13,7 @@ function evaluate_request() : array
     $password = sanitize_string($_POST['password'] ?? '', 'password');
     $passwordConfirm = sanitize_string($_POST['password_confirm'] ?? '', 'password');
 
-    if (!$username || !$email || !$password || !$passwordConfirm) {
+    if (empty($username) || empty($email) || empty($password) || empty($passwordConfirm)) {
         return ['type' => 'error', 'text' => 'All fields are required.'];
     }
     if ($password !== $passwordConfirm) {

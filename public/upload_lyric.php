@@ -14,9 +14,9 @@ function evaluate_request() : array
     $content = sanitize_string($rawContent, 'content');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
 
-    if (!$title) {
+    if (empty($title)) {
         return ['type' => 'error', 'text' => 'Title is required.'];
-    } elseif (!$content) {
+    } elseif (empty($content)) {
         return ['type' => 'error', 'text' => 'Lyrics content is required.'];
     }
 

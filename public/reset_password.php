@@ -9,7 +9,7 @@ function evaluate_request() : array
     $password = sanitize_string($_POST['password'] ?? '', 'password');
     $passwordConfirm = sanitize_string($_POST['password_confirm'] ?? '', 'password');
     
-    if (!$password || !$passwordConfirm) {
+    if (empty($password) || empty($passwordConfirm)) {
         return ['type' => 'error', 'text' => 'All fields are required.'];
     } elseif ($password !== $passwordConfirm) {
         return ['type' => 'error', 'text' => 'Passwords do not match.'];

@@ -5,7 +5,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 function evaluate_request() : array
 {
     $token = sanitize_hex_token($_GET['token'] ?? '');
-    if (!$token) {
+    if (empty($token)) {
         return ['type' => 'error', 'text' => 'Invalid or expired token.'];
     }
 

@@ -12,7 +12,7 @@ function evaluate_request() : array
     $title = sanitize_string($rawTitle, 'title');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
     
-    if (!$title) {
+    if (empty($title)) {
         return ['type' => 'error', 'text' => 'Title is required.'];
     }
 

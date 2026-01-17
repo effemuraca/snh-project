@@ -9,7 +9,9 @@ function change_username() : array
     global $user;
     
     $newUsername = sanitize_string($_POST['username'] ?? '', 'username');
-    if ($newUsername === $user['username']) {
+    if (empty($newUsername)) {
+        return ['type' => 'error', 'text' => 'Username cannot be empty.'];
+    } else if ($newUsername === $user['username']) {
         return ['type' => 'info', 'text' => 'You selected no changes.'];
     }
 
@@ -61,7 +63,9 @@ function change_password()
     $newPassword = sanitize_string($_POST['password'] ?? '', 'password');
     $confirmPassword = sanitize_string($_POST['confirm_password'] ?? '', 'password');
     
-    if ($newPassword === $oldPassword) {
+    if (empty($oldPassword) || empty($newPassword) || empty($confirmPassword)) {
+        return ['type' => 'error', 'text' => 'All password fields are required.'];
+    } else if ($newPassword === $oldPassword) {
         return ['type' => 'error', 'text' => 'New password must be different from previous one.'];
     } else if ($newPassword !== $confirmPassword) {
         return ['type' => 'error', 'text' => 'Passwords do not match.'];
