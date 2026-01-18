@@ -14,34 +14,13 @@ header("Content-Security-Policy: script-src 'self'");
 header("Content-Security-Policy: frame-ancestors 'none';");
 header("X-Frame-Options: DENY");
 
-// FIX: Enforce HTTPS and HSTS headers
-if (!headers_sent()) {
-    // Verify if the request is already HTTPS
-    $httpsDetected = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-        || (($_SERVER['SERVER_PORT'] ?? null) == 443)
-        || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
-
-    if (FORCE_HTTPS) {
-        $host = $_SERVER['HTTP_HOST'] ?? '';
-        // If the request is not HTTPS, redirect to the HTTPS version
-        if ($host && !$httpsDetected) {
-            $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
-            header('Location: https://' . $host . $requestUri, true, 301); // Permanent redirect
-            exit;
-        }
-
-        // If the connection is HTTPS, set the HSTS header to enforce HTTPS on future requests
-        if ($httpsDetected) {
-            $hsts = 'max-age=' . max(HSTS_MAX_AGE, 0); // Duration in seconds of the HSTS policy
-            if (HSTS_INCLUDE_SUBDOMAINS) {
-                $hsts .= '; includeSubDomains'; // Apply HSTS to subdomains as well
-            }
-            header('Strict-Transport-Security: ' . $hsts); // Send the HSTS header to the browser
-        }
-    } elseif ($httpsDetected) {
-        // If HTTPS is not forced but we are on HTTPS, clear HSTS
-        header('Strict-Transport-Security: max-age=0');
-    }
+$httpsDetected = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? null) == 443);
+if (!$httpsDetected) {
+    $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
+    header('Location: ' . BASE_URL . $requestUri, true, 301);
+    exit;
+} else {
+    header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
 
 // FIX: setup Monolog for security logging  
@@ -81,7 +60,7 @@ function redirect_to($path)
     if (preg_match('/^https?:/i', $path)) {
         header('Location: ' . $path);
     } else {
-        header('Location: ' . rtrim(BASE_URL, '/') . '/' . ltrim($path, '/'));
+        header('Location: ' . BASE_URL . '/' . ltrim($path, '/'));
     }
     exit;
 }
@@ -228,12 +207,12 @@ function send_email($email, $type, $token)
     $headers .= "Content-Type: text/plain; charset=UTF-8\r\n";
 
     if ($type === 'VerifyReg') {
-        $link = rtrim(BASE_URL, '/') . '/verify_registration.php?token=' . urlencode($token);
+        $link = BASE_URL . '/verify_registration.php?token=' . urlencode($token);
         $subject = 'Confirm your registration';
         $message = 'Click the link to confirm your registration ' . $link . "\n\n"
                  . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a registration, please ignore this email.';
     } elseif ($type === 'ResetPwd') {
-        $link = rtrim(BASE_URL, '/') . '/reset_password.php?token=' . urlencode($token);
+        $link = BASE_URL . '/reset_password.php?token=' . urlencode($token);
         $subject = 'Password reset';
         $message = 'Click the link to reset your password: ' . $link . "\n\n"
                  . 'This link will expire in ' . TOKEN_EXPIRATION_MINUTES . ' minutes. If you did not request a password reset, please ignore this email.';
