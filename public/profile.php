@@ -4,6 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 $user = require_login();
 
+// Update user's username.
 function change_username() : array
 {
     global $user;
@@ -59,6 +60,7 @@ function change_username() : array
     return ['type' => 'error', 'text' => 'Something went wrong.'];
 }
 
+// Change user password.
 function change_password()
 {
     global $user;
@@ -187,6 +189,7 @@ function change_password()
     return ['type' => 'error', 'text' => 'Something went wrong.'];
 }
 
+// Route the profile form to the right handler.
 function evaluate_request() : array
 {
     if (isset($_POST['change_username'])) {
@@ -199,6 +202,7 @@ function evaluate_request() : array
 }
 
 $message = null;
+// Guard updates behind CSRF and POST.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!check_anti_csrf_token()) {
         security_log('warning', 'Profile update blocked due to invalid CSRF token.', [

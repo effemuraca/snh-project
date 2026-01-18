@@ -4,6 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 $user = require_login();
 
+// Get user content for dashboard.
 function get_dashboard_data()
 {
     global $user;

@@ -3,14 +3,14 @@ use Monolog\Handler\StreamHandler;
 use Monolog\Logger;
 use Monolog\Processor\WebProcessor;
 
-// FIX: display_errors to 0 to avoid leaking sensitive info
+// Disable error display to prevent sensitive data leaks.
 ini_set('display_errors', '0');
 require_once __DIR__ . '/config.php';
 
-// FIX: block XSS with Content-Security-Policy header
+// Basic CSP to mitigate XSS.
 header("Content-Security-Policy: script-src 'self'");
 
-// FIX: block clickjacking
+// Prevent clickjacking.
 header("Content-Security-Policy: frame-ancestors 'none';");
 header("X-Frame-Options: DENY");
 
@@ -23,7 +23,7 @@ if (!$httpsDetected) {
     header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
 }
 
-// FIX: setup Monolog for security logging  
+// Setup Monolog for security logging if installed.
 $securityLogger = null;
 $autoloadPath = APP_ROOT . '/vendor/autoload.php';
 if (file_exists($autoloadPath)) {
@@ -46,7 +46,7 @@ if (class_exists(Logger::class)) {
     }
 }
 
-// FIX: secure session configuration
+// Secure session cookies (HTTP-only, SameSite, etc).
 session_start(
     [
         "cookie_secure" => true,
@@ -55,6 +55,7 @@ session_start(
     ]
 );
 
+// Safely redirect to internal or external URLs.
 function redirect_to($path)
 {
     if (preg_match('/^https?:/i', $path)) {
@@ -65,7 +66,7 @@ function redirect_to($path)
     exit;
 }
 
-// FIX: Created security_log to standardize logging with context
+// Log security events centrally.
 function security_log($level, $message, array $context = [])
 {
     global $securityLogger;
@@ -76,25 +77,23 @@ function security_log($level, $message, array $context = [])
     try {
         $securityLogger->log($level, $message, $context);
     } catch (Throwable $exception) {
-        // Never let logging failures break the request lifecycle
+        // Never let logging failures break the request lifecycle.
     }
 }
 
-// FIX: Securely destroy session to prevent session fixation and hijacking
+// Securely destroy the session to prevent fixation and hijacking.
 function secure_session_destroy()
 {
-    // Skip if no active session exists
+    // Skip if no active session exists.
     if (session_status() !== PHP_SESSION_ACTIVE) {
         return;
     }
 
-    // Purge in-memory session data first so nothing from the current request
-    // survives (assigning [] clears PHP's array, session_unset() clears handler state)
+    // Purge in-memory session data first so nothing from this request survives.
     $_SESSION = [];
     session_unset();
 
-    // Expire the session cookie so the browser cannot keep presenting the old ID
-    // even if a fixation attack forced it earlier
+    // Expire the session cookie so the browser cannot keep presenting the old ID.
     if (ini_get('session.use_cookies')) {
         $params = session_get_cookie_params();
         setcookie(
@@ -108,13 +107,12 @@ function secure_session_destroy()
         );
     }
 
-    // Destroy the server-side record and immediately close the session to free locks
-    // and prevent any later code from resurrecting the torn-down session
+    // Destroy the server-side record and close the session to free locks.
     session_destroy();
     session_write_close();
 }
 
-// FIX: Enforce strong password policy
+// Enforce a strong password policy (length + complexity).
 function is_password_strong(string $password): bool
 {
     // Min 10 chars, 1 uppercase, 1 lowercase, 1 number, 1 special char
@@ -139,6 +137,7 @@ function update_last_activity()
     $_SESSION['last_activity'] = time();
 }
 
+// Enforce inactivity timeout.
 function require_activity()
 {
     if (!isset($_SESSION['last_activity']) || $_SESSION['last_activity'] < time() - SESSION_TIMEOUT) {
@@ -151,6 +150,7 @@ function require_activity()
     update_last_activity();
 }
 
+// Require a logged-in session and return the user payload.
 function require_login() : array
 {
     if (!is_logged_in()) {
@@ -161,6 +161,7 @@ function require_login() : array
     return current_user();
 }
 
+// Require an admin user; otherwise redirect to the dashboard.
 function require_admin()
 {
     $user = require_login();
@@ -173,6 +174,7 @@ function require_admin()
     return $user;
 }
 
+// Redirect authenticated users away from public pages.
 function require_no_login()
 {
     if (is_logged_in()) {
@@ -180,27 +182,30 @@ function require_no_login()
     }
 }
 
+// Store the user in session and rotate the session ID.
 function login_user(array $user)
 {
-    // FIX: Regenerate session ID to prevent session fixation
+    // Regenerate session ID to prevent session fixation.
     session_regenerate_id(true);
     $_SESSION['user'] = $user;
     $_SESSION['anti_csrf_token'] = bin2hex(random_bytes(ANTI_CSRF_TOKEN_LENGTH));
     update_last_activity();
 }
 
+// Wrapper to tear down the session on logout.
 function logout_user()
 {
     secure_session_destroy();
 }
 
+// Validate the CSRF token for POST requests.
 function check_anti_csrf_token() : bool
 {
     $token = $_POST['anti_csrf_token'] ?? '';
     return isset($_SESSION['anti_csrf_token']) && hash_equals($_SESSION['anti_csrf_token'], $token);
 }
 
-// FIX: send email
+// Send transactional emails for authentication flows.
 function send_email($email, $type, $token)
 {
     $headers = "From: no-reply@musichub.com\r\n";
@@ -242,7 +247,7 @@ function send_email($email, $type, $token)
     return mail($email, $subject, $message, $headers);
 }
 
-// FIX: Created secure password hashing and verification functions
+// Password hashing and verification helpers.
 function hash_password_secure($password)
 {
     if ($password === '') {
@@ -272,11 +277,13 @@ function verify_password_secure($password, $hash)
     return password_verify($password, $hash);
 }
 
+// Length helper that works with multibyte strings when available.
 function safe_strlen($value)
 {
     return function_exists('mb_strlen') ? mb_strlen($value, 'UTF-8') : strlen($value);
 }
 
+// Sanitize user-supplied text based on a simple field type.
 function sanitize_string($value, $type)
 {
     $value = trim($value ?? '');
@@ -309,6 +316,7 @@ function sanitize_string($value, $type)
     return $value;
 }
 
+// Accept only positive integer ids.
 function sanitize_int_id($value)
 {
     $value = trim($value ?? '');
@@ -318,6 +326,7 @@ function sanitize_int_id($value)
     return filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: null;
 }
 
+// Accept only hex tokens of the expected length.
 function sanitize_hex_token($value)
 {
     $value = trim($value ?? '');
@@ -328,14 +337,15 @@ function sanitize_hex_token($value)
     return $value;
 }
 
+// Validate uploaded files by structure, extension, and MIME type.
 function validate_uploaded_file(array $file, array $allowedExtensions, array $allowedMimeTypes): ?string
 {
-    // Check for proper file structure
+    // Check for proper file structure.
     if (!isset($file['error']) || is_array($file['error'])) {
         return 'Invalid file parameters.';
     }
 
-    // Check for upload errors
+    // Check for upload errors.
     switch ($file['error']) {
         case UPLOAD_ERR_OK:
             break;
@@ -348,7 +358,7 @@ function validate_uploaded_file(array $file, array $allowedExtensions, array $al
             return 'Unknown errors.';
     }
 
-    // Ensure file was uploaded via HTTP POST
+    // Ensure file was uploaded via HTTP POST.
     if (!isset($file['tmp_name']) || !is_uploaded_file($file['tmp_name'])) {
         return 'Invalid file upload.';
     }
@@ -356,12 +366,12 @@ function validate_uploaded_file(array $file, array $allowedExtensions, array $al
     $originalName = basename($file['name']);
     $extension = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
 
-    // Validate file extension
+    // Validate file extension.
     if (!in_array($extension, $allowedExtensions, true)) {
         return 'Invalid file extension.';
     }
 
-    // FIX: Validate MIME type to prevent malicious uploads
+    // Validate MIME type to prevent malicious uploads.
     $finfo = new finfo(FILEINFO_MIME_TYPE);
     $mimeType = $finfo->file($file['tmp_name']);
 
@@ -372,18 +382,19 @@ function validate_uploaded_file(array $file, array $allowedExtensions, array $al
     return null;
 }
 
+// Sanitize a filename for a safe Content-Disposition header.
 function sanitize_filename_for_download(string $str) : string
 {
-    // Remove control characters and newlines to prevent header injection
+    // Remove control characters and newlines to prevent header injection.
     $str = preg_replace('/[\x00-\x1F\x7F]/', '', $str);
     
-    // Replace reserved filesystem characters (< > : " / \ | ? *) with underscores
+    // Replace reserved filesystem characters with underscores.
     $str = preg_replace('/[<>:"\/\\\\|?*]/', '_', $str);
     
-    // Trim leading/trailing dots and spaces (Windows compatibility)
+    // Trim leading/trailing dots and spaces (Windows compatibility).
     $str = trim($str, " .");
     
-    // If the result is empty, return a safe fallback filename
+    // If the result is empty, return a safe fallback filename.
     if (empty($str)) {
         return 'audio_track';
     }

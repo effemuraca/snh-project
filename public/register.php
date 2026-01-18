@@ -4,10 +4,10 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 require_no_login();
 
-// FIX: added function to handle user registration with security improvements
+// Process registration request.
 function evaluate_request() : array
 {
-    // FIX: added sanitization and prepared statements to prevent SQL injection
+    // Validate inputs.
     $username = sanitize_string($_POST['username'] ?? '', 'username');
     $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
     $password = sanitize_string($_POST['password'] ?? '', 'password');
@@ -24,7 +24,7 @@ function evaluate_request() : array
     }
 
     try {
-        // FIX: added hashing of passwords using Argon2id
+        // Hash password securely.
         try {
             $hashedPassword = hash_password_secure($password);
         } catch (RuntimeException $exception) {
@@ -53,6 +53,7 @@ function evaluate_request() : array
                 ]);
                 return ['type' => 'error', 'text' => 'Username already exists.'];
             } elseif (str_contains($e->getMessage(), 'email')) {
+                // Ignore existing email error to prevent enumeration.
                 security_log('warning', 'Registration attempt with existing email.', [
                     'email_attempt' => $email,
                 ]);
@@ -122,11 +123,11 @@ include __DIR__ . '/../partials/head.php';
     <div class="auth-card">
         <h1>Create account</h1>
         <?php include __DIR__ . '/../partials/message.php'; ?>
-        <!-- FIX: Added front-end validation to ensure passwords have a strong format and match -->
+        <!-- Client-side helper: checks password strength and match. -->
         <form method="POST" class="auth-form" id="registerForm">
             <label>Username</label>
             <input type="text" name="username" pattern=".{3,32}" title="Username must be between 3 and 32 characters." required>
-            <p class="form-hint"> Must be between 3 and 32 characters, included.</p>
+            <p class="form-hint">Must be between 3 and 32 characters.</p>
             <label>Email</label>
             <input type="email" name="email" required>
             <label>Password</label>

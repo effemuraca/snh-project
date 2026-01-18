@@ -4,7 +4,7 @@ require_once __DIR__ . '/../app/db_functions.php';
 
 require_no_login();
 
-// FIX
+// Process password reset request.
 function evaluate_request() : array
 {
     $email = trim($_POST['email'] ?? '');
@@ -15,11 +15,13 @@ function evaluate_request() : array
     try {
         $user = db_get_user_by_email($email);
         if (!$user) {
+            // Use generic response to prevent user enumeration.
             security_log('notice', 'Password reset requested for unknown username.', [
                 'email' => $email,
             ]);
             return ['type' => 'info', 'text' => 'Reset link sent to ' . $email . '.'];
         } else if (!$user['is_verified']) {
+            // Treat unverified users like unknown ones.
             security_log('notice', 'Password reset requested for unverified account.', [
                 'user_id' => $user['id'],
                 'email' => $email,

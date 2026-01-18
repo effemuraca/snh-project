@@ -86,17 +86,17 @@ DO
     DELETE FROM user_tokens
     WHERE expires_at < NOW() - INTERVAL 1 HOUR;
 
--- Common user: pwd = B1!bbbbbbb
+-- user: pwd = B1!bbbbbbb
 INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
 VALUES ('user', 'user@musichub.com', '$argon2id$v=19$m=65536,t=4,p=1$OENITk1Vd3gwekVIdFh6VA$LyKjUIErojChzhgWWdtTvuOkxV7zJXsFfT7QHFNRvaQ', 
         0, 0, 1);
 
--- Premium user: pwd = C1!ccccccc
+-- premium: pwd = C1!ccccccc
 INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
 VALUES ('premium', 'premium@musichub.com', '$argon2id$v=19$m=65536,t=4,p=1$WTBJTFpFVlE3TjB2MHU4ag$b4zRb4hJdxlO4eiGS0lJDH0IhEOkhkQo6+eb72PzTUc', 
         1, 0, 1);
 
--- Admin user: pwd = D1!ddddddd
+-- admin: pwd = D1!ddddddd
 INSERT INTO users (username, email, password, is_premium, is_admin, is_verified)
 VALUES ('admin', 'admin@musichub.com', '$argon2id$v=19$m=65536,t=4,p=1$TDNJc3ZWTzM5M09RZXJYRA$P8D1ZHO3N2yo1tsTjUsFR1MHTMvr+8RfqRIg0TvnsoE', 
         0, 1, 1);

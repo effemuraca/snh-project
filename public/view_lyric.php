@@ -7,7 +7,7 @@ $user = require_login();
 function get_lyric_data() : array
 {
     global $user;
-    // FIX: added sanitization and prepared statements to prevent SQL injection
+    // Validate request.
     $id = sanitize_int_id($_GET['id'] ?? null);
     if (!$id) {
         security_log('warning', 'View attempt with invalid lyric id.', [
@@ -19,7 +19,7 @@ function get_lyric_data() : array
     try {
         $lyric = db_get_lyric_with_author($id);
         if (!$lyric) {
-            // FIX: Use redirect instead of die to avoid leaking sensitive info
+            // Keep error generic.
             security_log('warning', 'View attempt for missing lyric record.', [
                 'user_id' => $user['id'],
                 'lyric_id' => $id,
@@ -28,7 +28,7 @@ function get_lyric_data() : array
         }
 
         if (!$user['is_admin'] && ($lyric['is_premium'] && !$user['is_premium']) && $lyric['user_id'] !== $user['id']) {
-            // FIX: Use redirect instead of die to avoid leaking sensitive info
+            // Block unauthorized premium access.
             security_log('warning', 'Blocked unauthorized premium lyric access.', [
                 'user_id' => $user['id'],
                 'lyric_id' => $lyric['id'],

@@ -1,4 +1,5 @@
 <?php
+// Helper to get environment variables (prefers $_ENV/$_SERVER).
 $env = static function (string $key, $default = null) {
 	if (array_key_exists($key, $_ENV)) {
 		$value = $_ENV[$key];
@@ -11,6 +12,7 @@ $env = static function (string $key, $default = null) {
 	return ($value === false || $value === null || $value === '') ? $default : $value;
 };
 
+// DB settings.
 define('DB_HOST', $env('DB_HOST', 'localhost'));
 define('DB_USER', $env('DB_USER', 'root'));
 define('DB_PASS', $env('DB_PASS', ''));
@@ -21,6 +23,7 @@ define('APP_ROOT', realpath(__DIR__ . '/..'));
 define('UPLOAD_DIR', APP_ROOT . '/uploads/audio/');
 define('UPLOAD_RELATIVE_PATH', 'uploads/audio/');
 
+// Security limits.
 define('MAX_FAILED_ATTEMPTS_LOGIN', 3);
 define('MAX_FAILED_ATTEMPTS_PWD_CHANGE', 3);
 define('FAILED_ATTEMPTS_WINDOW', 10);
@@ -30,7 +33,7 @@ define('SESSION_TIMEOUT', 10*60);
 define('TOKEN_BYTE_LENGTH', 32);
 define('ANTI_CSRF_TOKEN_LENGTH', 32);
 
-// Token purposes (bind tokens to their intended flow)
+// Token types.
 define('TOKEN_PURPOSE_VERIFY_REGISTRATION', 'verify_registration');
 define('TOKEN_PURPOSE_RESET_PASSWORD', 'reset_password');
 ?>
