@@ -114,7 +114,14 @@ $message = null;
 
 // Process the form only on POST.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $message = evaluate_request();
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Login blocked due to invalid CSRF token.', [
+            'email' => $_POST['email'] ?? '',
+        ]);
+        $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
+    } else {
+        $message = evaluate_request();
+    }
 }
 
 $pageTitle = 'Login';
@@ -129,6 +136,7 @@ include __DIR__ . '/../partials/head.php';
         <h1>Welcome back</h1>
         <?php include __DIR__ . '/../partials/message.php'; ?>
         <form method="POST" class="auth-form">
+            <?php add_anti_csrf_token_field(); ?>
             <label>Email</label>
             <input type="email" name="email" title="Enter your email address" required>
             <label>Password</label>

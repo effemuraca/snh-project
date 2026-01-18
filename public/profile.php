@@ -237,30 +237,23 @@ include __DIR__ . '/../partials/nav.php';
         <?php endif; ?>
 
         <form action="profile.php" method="POST" class="stack-form">
-            <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-
+            <?php add_anti_csrf_token_field(); ?>
             <label for="email">Email (Read-only)</label>
             <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled>
-
             <label for="username">Username</label>
             <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required>
-
             <button type="submit" name="change_username">Change Username</button>
         </form>
         <br>
         <br>
         <form action="profile.php" method="POST" class="stack-form mt-2">
-            <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
-
+            <?php add_anti_csrf_token_field(); ?>
             <label for="old_password">Current Password</label>
             <input type="password" name="old_password" id="old_password" autocomplete="current-password">
-
             <label for="password">New Password</label>
             <input type="password" name="password" id="password" autocomplete="new-password">
-
             <label for="confirm_password">Confirm New Password</label>
             <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password">
-
             <button type="submit" name="change_password">Change Password</button>
         </form>
     </div>

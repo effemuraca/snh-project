@@ -88,7 +88,12 @@ if (!$token) {
 
 $message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $message = evaluate_request();
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Password reset blocked due to invalid CSRF token.', []);
+        $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
+    } else {
+        $message = evaluate_request();
+    }
 }
 
 $pageTitle = 'Set New Password';
@@ -104,7 +109,7 @@ include __DIR__ . '/../partials/head.php';
         <?php include __DIR__ . '/../partials/message.php'; ?>
         <!-- Client-side helper: checks password strength and match. -->
         <form method="POST" class="auth-form" id="resetPasswordForm">
-            <input type="hidden" name="token" value="<?php echo htmlspecialchars($token, ENT_QUOTES, 'UTF-8'); ?>">
+            <?php add_anti_csrf_token_field(); ?>
             <label>New Password</label>
             <input type="password"
                    name="password"

@@ -47,6 +47,28 @@ if (class_exists(Logger::class)) {
     }
 }
 
+// Create a new CSRF token for POST requests.
+function create_anti_csrf_token(bool $replace = false) : void
+{
+    if (!isset($_SESSION['anti_csrf_token']) || $replace) {
+        $_SESSION['anti_csrf_token'] = bin2hex(random_bytes(ANTI_CSRF_TOKEN_LENGTH));
+    }
+}
+
+// Validate the CSRF token for POST requests.
+function check_anti_csrf_token() : bool
+{
+    $token = $_POST['anti_csrf_token'] ?? '';
+    return isset($_SESSION['anti_csrf_token']) && hash_equals($_SESSION['anti_csrf_token'], $token);
+}
+
+// Output a hidden field with the CSRF token for forms.
+function add_anti_csrf_token_field() : void
+{
+    $token = $_SESSION['anti_csrf_token'] ?? '';
+    echo '<input type="hidden" name="anti_csrf_token" value="' . htmlspecialchars($token, ENT_QUOTES, 'UTF-8') . '">';
+}
+
 // Secure session cookies (HTTP-only, SameSite, etc).
 session_start(
     [
@@ -55,6 +77,7 @@ session_start(
         "cookie_samesite" => "Strict",
     ]
 );
+create_anti_csrf_token();
 
 // Safely redirect to internal or external URLs.
 function redirect_to($path)
@@ -189,7 +212,7 @@ function login_user(array $user)
     // Regenerate session ID to prevent session fixation.
     session_regenerate_id(true);
     $_SESSION['user'] = $user;
-    $_SESSION['anti_csrf_token'] = bin2hex(random_bytes(ANTI_CSRF_TOKEN_LENGTH));
+    create_anti_csrf_token(true);
     update_last_activity();
 }
 
@@ -197,13 +220,6 @@ function login_user(array $user)
 function logout_user()
 {
     secure_session_destroy();
-}
-
-// Validate the CSRF token for POST requests.
-function check_anti_csrf_token() : bool
-{
-    $token = $_POST['anti_csrf_token'] ?? '';
-    return isset($_SESSION['anti_csrf_token']) && hash_equals($_SESSION['anti_csrf_token'], $token);
 }
 
 // Send transactional emails for authentication flows.

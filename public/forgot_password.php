@@ -66,7 +66,14 @@ function evaluate_request() : array
 
 $message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $message = evaluate_request();
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Password reset blocked due to invalid CSRF token.', [
+            'email' => $_POST['email'] ?? '',
+        ]);
+        $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
+    } else {
+        $message = evaluate_request();
+    }
 }
 
 $pageTitle = 'Reset Password';
@@ -81,6 +88,7 @@ include __DIR__ . '/../partials/head.php';
         <h1>Reset password</h1>
         <?php include __DIR__ . '/../partials/message.php'; ?>
         <form method="POST" class="auth-form">
+            <?php add_anti_csrf_token_field(); ?>
             <label>Email</label>
             <input type="email" name="email" required>
             <button type="submit">Send link</button>

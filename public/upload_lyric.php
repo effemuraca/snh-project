@@ -83,7 +83,7 @@ include __DIR__ . '/../partials/nav.php';
         <h1>Upload Lyrics</h1>
         <?php include __DIR__ . '/../partials/message.php'; ?>
         <form method="POST" class="stack-form">
-            <input type="hidden" name="anti_csrf_token" value="<?php echo htmlspecialchars($_SESSION['anti_csrf_token'], ENT_QUOTES, 'UTF-8'); ?>">
+            <?php add_anti_csrf_token_field(); ?>
             <label>Title</label>
             <input type="text" name="title" pattern=".{1,150}" title="Title must be between 1 and 150 characters." required>
             <label>Lyrics</label>

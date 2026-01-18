@@ -109,7 +109,14 @@ function evaluate_request() : array
 
 $message = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $message = evaluate_request();
+    if (!check_anti_csrf_token()) {
+        security_log('warning', 'Registration blocked due to invalid CSRF token.', [
+            'email' => $_POST['email'] ?? '',
+        ]);
+        $message = ['type' => 'error', 'text' => 'Invalid request. Please try again.'];
+    } else {
+        $message = evaluate_request();
+    }
 }
 
 $pageTitle = 'Register';
@@ -125,6 +132,7 @@ include __DIR__ . '/../partials/head.php';
         <?php include __DIR__ . '/../partials/message.php'; ?>
         <!-- Client-side helper: checks password strength and match. -->
         <form method="POST" class="auth-form" id="registerForm">
+            <?php add_anti_csrf_token_field(); ?>
             <label>Username</label>
             <input type="text" name="username" pattern=".{3,32}" title="Username must be between 3 and 32 characters." required>
             <p class="form-hint">Must be between 3 and 32 characters.</p>
