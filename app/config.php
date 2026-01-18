@@ -18,6 +18,7 @@ define('DB_USER', $env('DB_USER', 'root'));
 define('DB_PASS', $env('DB_PASS', ''));
 define('DB_NAME', $env('DB_NAME', 'music_hub'));
 
+// App paths.
 define('BASE_URL', rtrim($env('BASE_URL', 'https://musichub.com'), '/'));
 define('APP_ROOT', realpath(__DIR__ . '/..'));
 define('UPLOAD_DIR', APP_ROOT . '/uploads/audio/');
