@@ -23,9 +23,10 @@ function evaluate_request() : array
         return ['type' => 'error', 'text' => $fileError];
     }
 
-    try {
+   try {
         if (!is_dir(UPLOAD_DIR)) {
-            if (!mkdir(UPLOAD_DIR, 0777, true)) {
+            // 0755 permissions to prevent unauthorized write access.
+            if (!mkdir(UPLOAD_DIR, 0755, true)) {
                 throw new InternalException('error', 'Failed to create upload directory.', [
                     'upload_dir' => UPLOAD_DIR,
                 ]);
