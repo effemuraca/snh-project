@@ -61,8 +61,6 @@ function process_download()
         header('Content-Disposition: attachment; filename="' . $downloadFilename . '"; filename*=UTF-8\'\'' . rawurlencode($downloadFilename));
         readfile($realPath);
         exit;
-    } catch (Exception $e) {
-        // Continue to error page.
     } catch (InternalException $e) {
         security_log($e->getLogType(), $e->getLogMessage(), $e->getLogContext());
     } catch (mysqli_sql_exception $e) {
