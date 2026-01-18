@@ -7,11 +7,10 @@ use Monolog\Processor\WebProcessor;
 ini_set('display_errors', '0');
 require_once __DIR__ . '/config.php';
 
-// Basic CSP to mitigate XSS.
-header("Content-Security-Policy: script-src 'self'");
+// Basic CSP to mitigate XSS and clickjacking.
+header("Content-Security-Policy: script-src 'self'; frame-ancestors 'none';");
 
 // Prevent clickjacking.
-header("Content-Security-Policy: frame-ancestors 'none';");
 header("X-Frame-Options: DENY");
 
 // Enforce HTTPS and HSTS.
