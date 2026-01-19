@@ -62,7 +62,7 @@ function evaluate_request() : array
                         'email_attempt' => $email,
                     ]);
                 }
-                return ['type' => 'info', 'text' => 'A confirmation email has been sent to your email address.'];
+                return ['type' => 'success', 'text' => 'A confirmation email has been sent to your email address.'];
             }
         }
 

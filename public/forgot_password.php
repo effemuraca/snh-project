@@ -19,14 +19,14 @@ function evaluate_request() : array
             security_log('notice', 'Password reset requested for unknown username.', [
                 'email' => $email,
             ]);
-            return ['type' => 'info', 'text' => 'Reset link sent to ' . $email . '.'];
+            return ['type' => 'success', 'text' => 'Reset link sent to ' . $email . '.'];
         } else if (!$user['is_verified']) {
             // Treat unverified users like unknown ones.
             security_log('notice', 'Password reset requested for unverified account.', [
                 'user_id' => $user['id'],
                 'email' => $email,
             ]);
-            return ['type' => 'info', 'text' => 'Reset link sent to ' . $email . '.'];
+            return ['type' => 'success', 'text' => 'Reset link sent to ' . $email . '.'];
         }
 
         $token = db_create_user_token($user['id'], TOKEN_PURPOSE_RESET_PASSWORD);
