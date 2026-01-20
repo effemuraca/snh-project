@@ -10,11 +10,7 @@ function evaluate_request() : array
     // Validate inputs.
     $username = sanitize_string($_POST['username'] ?? '', 'username');
     
-    $email_input = $_POST['email'] ?? '';
-    if (!is_string($email_input)) {
-        $email_input = '';
-    }
-    $email = filter_var(trim($email_input), FILTER_VALIDATE_EMAIL);
+    $email = sanitize_email($_POST['email'] ?? '');
 
     $password = sanitize_string($_POST['password'] ?? '', 'password');
     $passwordConfirm = sanitize_string($_POST['password_confirm'] ?? '', 'password');

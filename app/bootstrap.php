@@ -366,6 +366,19 @@ function sanitize_hex_token($value)
     return $value;
 }
 
+// Validate email addresses.
+function sanitize_email($value)
+{
+    if (!is_string($value)) {
+        return null;
+    }
+    $value = trim($value ?? '');
+    if ($value === '') {
+        return null;
+    }
+    return filter_var($value, FILTER_VALIDATE_EMAIL) ?: null;
+}
+
 // Validate uploaded files by structure, extension, and MIME type.
 function validate_uploaded_file(array $file, array $allowedExtensions, array $allowedMimeTypes): ?string
 {

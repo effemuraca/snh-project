@@ -7,12 +7,9 @@ require_no_login();
 // Process password reset request.
 function evaluate_request() : array
 {
-    $email_input = $_POST['email'] ?? '';
-    if (!is_string($email_input)) {
-        $email_input = '';
-    }
-    $email = trim($email_input);
-    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $email = sanitize_email($_POST['email'] ?? '');
+    
+    if (!$email) {
         return ['type' => 'error', 'text' => 'A valid email address is required.'];
     }
 
