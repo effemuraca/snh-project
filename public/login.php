@@ -7,7 +7,11 @@ require_no_login();
 // Process login request and check lockouts.
 function evaluate_request() : array
 {
-    $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
+    $email_input = $_POST['email'] ?? '';
+    if (!is_string($email_input)) {
+        $email_input = '';
+    }
+    $email = filter_var(trim($email_input), FILTER_VALIDATE_EMAIL);
     $password = sanitize_string($_POST['password'] ?? '', 'password');
 
     if (empty($email) || empty($password)) {

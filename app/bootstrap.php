@@ -58,6 +58,9 @@ function create_anti_csrf_token(bool $replace = false) : void
 function check_anti_csrf_token() : bool
 {
     $token = $_POST['anti_csrf_token'] ?? '';
+    if (!is_string($token)) {
+        return false;
+    }
     return isset($_SESSION['anti_csrf_token']) && hash_equals($_SESSION['anti_csrf_token'], $token);
 }
 
@@ -302,6 +305,10 @@ function safe_strlen($value)
 // Sanitize user-supplied text based on a simple field type.
 function sanitize_string($value, $type)
 {
+    if (!is_string($value)) {
+        return null;
+    }
+
     $value = trim($value ?? '');
     if ($value === '') {
         return null;
@@ -335,6 +342,9 @@ function sanitize_string($value, $type)
 // Accept only positive integer ids.
 function sanitize_int_id($value)
 {
+    if (!is_string($value) && !is_int($value)) {
+        return null;
+    }
     $value = trim($value ?? '');
     if ($value === '') {
         return null;
@@ -345,6 +355,9 @@ function sanitize_int_id($value)
 // Accept only hex tokens of the expected length.
 function sanitize_hex_token($value)
 {
+    if (!is_string($value)) {
+        return null;
+    }
     $value = trim($value ?? '');
     $tokenLength = TOKEN_BYTE_LENGTH * 2;
     if ($value === '' || !preg_match('/^[0-9a-fA-F]{' . $tokenLength . '}$/', $value)) {
