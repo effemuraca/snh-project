@@ -9,7 +9,7 @@ function evaluate_request() : array
 {
     $email = sanitize_email($_POST['email'] ?? '');
     
-    if (!$email) {
+    if (empty($email)) {
         return ['type' => 'error', 'text' => 'A valid email address is required.'];
     }
 
