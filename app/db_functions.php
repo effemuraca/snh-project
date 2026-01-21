@@ -312,7 +312,6 @@ function db_count_failed_logins(int $userId, int $window) : int
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error counting failed login attempts.', [
             'user_id' => $userId,
-            'window' => $window,
             'exception' => $e->getMessage()
         ]);
         throw $e;
@@ -327,7 +326,6 @@ function db_count_failed_pwd_change(int $userId, int $window) : int
     } catch (mysqli_sql_exception $e) {
         security_log('error', 'Database error counting failed password change attempts.', [
             'user_id' => $userId,
-            'window' => $window,
             'exception' => $e->getMessage()
         ]);
         throw $e;
