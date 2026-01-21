@@ -144,10 +144,11 @@ include __DIR__ . '/../partials/head.php';
                    id="registerPassword"
                    pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
                    title="At least 10 chars with 1 lowercase, 1 uppercase, 1 number, 1 special character"
+                   autocomplete="new-password"
                    required>
             <p class="form-hint">Must be at least 10 characters and include one lowercase letter, one uppercase letter, one number, and one special character.</p>
             <label>Confirm Password</label>
-            <input type="password" name="password_confirm" id="registerPasswordConfirm" required>
+            <input type="password" name="password_confirm" id="registerPasswordConfirm" autocomplete="new-password" required>
             <button type="submit">Register</button>
         </form>
         <div class="auth-links">

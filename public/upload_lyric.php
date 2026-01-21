@@ -9,10 +9,8 @@ function evaluate_request() : array
 {
     global $user;
     // Sanitize user input.
-    $rawTitle = $_POST['title'] ?? '';
-    $rawContent = $_POST['content'] ?? '';
-    $title = sanitize_string($rawTitle, 'title');
-    $content = sanitize_string($rawContent, 'content');
+    $title = sanitize_string($_POST['title'] ?? '', 'title');
+    $content = sanitize_string($_POST['content'] ?? '', 'content');
     $isPremium = isset($_POST['is_premium']) ? 1 : 0;
 
     if (empty($title)) {

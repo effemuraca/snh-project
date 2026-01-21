@@ -241,7 +241,13 @@ include __DIR__ . '/../partials/nav.php';
             <label for="email">Email (Read-only)</label>
             <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled>
             <label for="username">Username</label>
-            <input type="text" name="username" id="username" value="<?php echo htmlspecialchars($user['username']); ?>" required>
+            <input type="text"
+                   name="username"
+                   id="username"
+                   pattern=".{3,32}"
+                   title="Username must be between 3 and 32 characters."
+                   value="<?php echo htmlspecialchars($user['username']); ?>"
+                   required>
             <button type="submit" name="change_username">Change Username</button>
         </form>
         <br>
@@ -249,11 +255,17 @@ include __DIR__ . '/../partials/nav.php';
         <form action="profile.php" method="POST" class="stack-form mt-2">
             <?php add_anti_csrf_token_field(); ?>
             <label for="old_password">Current Password</label>
-            <input type="password" name="old_password" id="old_password" autocomplete="current-password">
+            <input type="password" name="old_password" id="old_password" autocomplete="current-password" required>
             <label for="password">New Password</label>
-            <input type="password" name="password" id="password" autocomplete="new-password">
+            <input type="password"
+                   name="password"
+                   id="password"
+                   pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*\d)(?=.*[^A-Za-z0-9]).{10,}"
+                   title="At least 10 chars with 1 lowercase, 1 uppercase, 1 number, 1 special character"
+                   autocomplete="new-password"
+                   required>
             <label for="confirm_password">Confirm New Password</label>
-            <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password">
+            <input type="password" name="confirm_password" id="confirm_password" autocomplete="new-password" required>
             <button type="submit" name="change_password">Change Password</button>
         </form>
     </div>
