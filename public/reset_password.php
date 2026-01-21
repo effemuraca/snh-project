@@ -28,7 +28,7 @@ function evaluate_request() : array
 
     try {
         $user_id = db_get_user_id_from_user_token($token, TOKEN_PURPOSE_RESET_PASSWORD);
-        if ($user_id <= 0) {
+        if ($user_id < 0) {
             security_log('warning', 'Password reset attempt with invalid token.', []);
             return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
         }

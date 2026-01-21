@@ -15,7 +15,7 @@ function evaluate_request() : array
 
     try {
         $userId = db_get_user_id_from_user_token($token, TOKEN_PURPOSE_VERIFY_REGISTRATION);
-        if ($userId <= 0) {
+        if ($userId < 0) {
             security_log('error', 'Registration verification attempt with invalid token.', []);
             return ['type' => 'error', 'text' => 'Invalid or expired token.'];
         }
