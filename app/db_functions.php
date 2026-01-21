@@ -29,7 +29,6 @@ function execute_query(string $query, string $types = '', array $params = []) : 
     } catch (mysqli_sql_exception $e) {
         security_log('warning', 'Database error executing query.', [
             'query' => $query,
-            'params' => $params,
             'exception' => $e->getMessage()
         ]);
         throw $e;
@@ -71,7 +70,6 @@ function fetch_all_query(string $query, string $types = '', array $params = []) 
     } catch (mysqli_sql_exception $e) {
         security_log('warning', 'Database error fetching query results.', [
             'query' => $query,
-            'params' => $params,
             'exception' => $e->getMessage()
         ]);
         throw $e;
