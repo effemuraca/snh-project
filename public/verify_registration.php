@@ -7,15 +7,16 @@ function evaluate_request() : array
 {
     $token = sanitize_hex_token($_GET['token'] ?? '');
     if (empty($token)) {
+        security_log('error', 'Registration verification attempt with wrongly formatted token.', [
+            'token_state' => empty($_GET['token'] ?? '') ? 'missing' : 'invalid',
+        ]);
         return ['type' => 'error', 'text' => 'Invalid or expired token.'];
     }
 
     try {
         $userId = db_get_user_id_from_user_token($token, TOKEN_PURPOSE_VERIFY_REGISTRATION);
-        if (!is_int($userId) || $userId <= 0) {
-            security_log('error', 'No verification token found in the DB.', [
-                'token_fragment' => substr($token, 0, 5) . '...'
-            ]);
+        if ($userId <= 0) {
+            security_log('error', 'Registration verification attempt with invalid token.', []);
             return ['type' => 'error', 'text' => 'Invalid or expired token.'];
         }
 

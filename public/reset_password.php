@@ -18,21 +18,18 @@ function evaluate_request() : array
         return ['type' => 'error', 'text' => 'Password must be at least 10 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.'];
     }
 
-    $rawTokenPost = $_POST['token'] ?? '';
-    $token = sanitize_hex_token($rawTokenPost);
-    if (!$token) {
+    $token = sanitize_hex_token($_POST['token'] ?? '');
+    if (empty($token)) {
         security_log('warning', 'Password reset attempt with wrongly formatted token.', [
-            'token_state' => $rawTokenPost ? 'invalid' : 'missing',
+            'token_state' => empty($_POST['token'] ?? '') ? 'missing' : 'invalid',
         ]);
         return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
     }
 
     try {
         $user_id = db_get_user_id_from_user_token($token, TOKEN_PURPOSE_RESET_PASSWORD);
-        if ($user_id === -1) {
-            security_log('warning', 'Password reset attempt with invalid token.', [
-                'token_state' => $token ? 'provided' : 'missing',
-            ]);
+        if ($user_id <= 0) {
+            security_log('warning', 'Password reset attempt with invalid token.', []);
             return ['type' => 'error', 'text' => 'Invalid or expired reset token.'];
         }
 
@@ -80,9 +77,8 @@ function evaluate_request() : array
 }
 
 // Sanitize the token from the query string (hex-only tokens).
-$rawTokenGet = $_GET['token'] ?? '';
-$token = sanitize_hex_token($rawTokenGet);
-if (!$token) {
+$token = sanitize_hex_token($_GET['token'] ?? '');
+if (empty($token)) {
     $token = '';
 }
 
@@ -110,6 +106,7 @@ include __DIR__ . '/../partials/head.php';
         <!-- Client-side helper: checks password strength and match. -->
         <form method="POST" class="auth-form" id="resetPasswordForm">
             <?php add_anti_csrf_token_field(); ?>
+            <input type="hidden" name="token" value="<?php echo htmlspecialchars($token); ?>">
             <label>New Password</label>
             <input type="password"
                    name="password"
