@@ -14,7 +14,7 @@ header("Content-Security-Policy: script-src 'self'; frame-ancestors 'none';");
 header("X-Frame-Options: DENY");
 
 // Enforce HTTPS and HSTS.
-$httpsDetected = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? null) == 443);
+$httpsDetected = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? 0) === 443);
 if (!$httpsDetected) {
     $requestUri = $_SERVER['REQUEST_URI'] ?? '/';
     header('Location: ' . BASE_URL . $requestUri, true, 301);
