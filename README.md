@@ -30,7 +30,7 @@ php composer.phar install
 4. Serve the `public` directory with PHP:
 
 ```powershell
-php -S localhost:8000 -t c:\Users\ferdi\Documents\GitHub\snh-project\public
+php -S localhost:8000 -t public
 ```
 
 ## Features
